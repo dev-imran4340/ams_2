@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../api/app_preferences.dart';
+import '../../../api/exception_handler.dart';
 import '../../../core/services/permission_service.dart';
 import '../model/checklist_model.dart';
 import '../repo/checklist_repo.dart';
@@ -16,7 +17,10 @@ class ChecklistController extends GetxController {
   // State Observables
   final RxBool isLoading = false.obs;
   final RxBool isAccessRestricted = false.obs;
+  final RxString errorTitle = 'Access Restricted'.obs;
   final RxString accessRestrictedMessage = ''.obs;
+  final RxString targetEmployeeId = ''.obs;
+  final RxString targetEmployeeName = ''.obs;
 
   bool get canManageOnboarding =>
       AppPreferences.hasPermission(AppPermissions.onboardingManage);
@@ -55,6 +59,15 @@ class ChecklistController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    final args = Get.arguments;
+    if (args is Map) {
+      if (args['employeeId'] != null) {
+        targetEmployeeId.value = args['employeeId'].toString();
+      }
+      if (args['employeeName'] != null) {
+        targetEmployeeName.value = args['employeeName'].toString();
+      }
+    }
     scrollController.addListener(_onScroll);
     loadChecklists();
   }
@@ -74,19 +87,38 @@ class ChecklistController extends GetxController {
 
   /// Loads onboarding and offboarding checklists from repository
   Future<void> loadChecklists({bool isRefresh = false}) async {
-    if (!canManageOnboarding) {
+    if (targetEmployeeId.value.isEmpty && !canManageOnboarding) {
       isAccessRestricted.value = true;
+      errorTitle.value = 'Access Restricted';
       accessRestrictedMessage.value =
           'You do not have permission to view or manage joiner and leaver checklists.';
       return;
     }
     isAccessRestricted.value = false;
+    accessRestrictedMessage.value = '';
     try {
       isLoading.value = true;
-      final result = await repo.fetchChecklists();
+      final empId = targetEmployeeId.value.isNotEmpty
+          ? targetEmployeeId.value
+          : null;
+      final result = await repo.fetchChecklists(employeeId: empId);
       if (result != null) {
         checklists.assignAll(result);
+      } else {
+        checklists.clear();
       }
+    } on ApiException catch (e) {
+      isAccessRestricted.value = true;
+      if (e.statusCode == 404) {
+        errorTitle.value = 'Not Found';
+      } else if (e.statusCode == 403 || e.isForbidden) {
+        errorTitle.value = 'Access Restricted';
+      } else {
+        errorTitle.value = 'Unable to Load';
+      }
+      accessRestrictedMessage.value = e.message.isNotEmpty
+          ? e.message
+          : 'Failed to load checklists.';
     } finally {
       isLoading.value = false;
     }

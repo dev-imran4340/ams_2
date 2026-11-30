@@ -97,7 +97,7 @@ class MockTrainingRepo extends TrainingRepo {
   );
 
   @override
-  Future<TrainingDataModel?> fetchTraining() async {
+  Future<TrainingDataModel?> fetchTraining({String? employeeId}) async {
     return mockData;
   }
 }

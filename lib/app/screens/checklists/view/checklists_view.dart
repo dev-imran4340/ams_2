@@ -208,7 +208,7 @@ class ChecklistsView extends GetView<ChecklistController> {
           padding: EdgeInsets.symmetric(vertical: 40.h),
           child: Center(
             child: CustomStateView.error(
-              title: 'Access Restricted',
+              title: controller.errorTitle.value,
               message: controller.accessRestrictedMessage.value.isNotEmpty
                   ? controller.accessRestrictedMessage.value
                   : 'You do not have permission to view or manage joiner and leaver checklists.',

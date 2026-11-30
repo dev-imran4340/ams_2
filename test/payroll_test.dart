@@ -5,7 +5,7 @@ import 'package:ams_2/app/screens/payroll/repo/payroll_repo.dart';
 
 class MockPayrollRepo extends PayrollRepo {
   @override
-  Future<List<PayslipSummaryModel>> fetchPayslips() async {
+  Future<List<PayslipSummaryModel>> fetchPayslips({String? employeeId}) async {
     return [
       PayslipSummaryModel(
         id: '01jb2x9k4m7q8r3t5v6w8y0z1a',
@@ -21,7 +21,7 @@ class MockPayrollRepo extends PayrollRepo {
   }
 
   @override
-  Future<SalaryStructureModel?> fetchActiveSalary() async {
+  Future<SalaryStructureModel?> fetchActiveSalary({String? employeeId}) async {
     return SalaryStructureModel(
       id: '01jc9876543210987654321098',
       effectiveFrom: '2026-01-01',

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../api/app_preferences.dart';
+import '../../../api/exception_handler.dart';
 import '../../../core/services/permission_service.dart';
 import '../../../core/widgets/custom_snackbar.dart';
 import '../model/asset_model.dart';
@@ -18,7 +19,10 @@ class AssetController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxBool isAcknowledging = false.obs;
   final RxBool isAccessRestricted = false.obs;
+  final RxString errorTitle = 'Access Restricted'.obs;
   final RxString accessRestrictedMessage = ''.obs;
+  final RxString targetEmployeeId = ''.obs;
+  final RxString targetEmployeeName = ''.obs;
 
   bool get canViewAssets =>
       AppPreferences.hasPermission(AppPermissions.assetsView);
@@ -62,24 +66,52 @@ class AssetController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    final args = Get.arguments;
+    if (args is Map) {
+      if (args['employeeId'] != null) {
+        targetEmployeeId.value = args['employeeId'].toString();
+      }
+      if (args['employeeName'] != null) {
+        targetEmployeeName.value = args['employeeName'].toString();
+      }
+    }
     loadAssets();
   }
 
   /// Loads equipment inventory from live backend
   Future<void> loadAssets({bool isRefresh = false}) async {
-    if (!canViewAssets) {
+    if (targetEmployeeId.value.isEmpty && !canViewAssets) {
       isAccessRestricted.value = true;
+      errorTitle.value = 'Access Restricted';
       accessRestrictedMessage.value =
           'You do not have permission to view company assets.';
       return;
     }
     isAccessRestricted.value = false;
+    accessRestrictedMessage.value = '';
     try {
       isLoading.value = true;
-      final result = await repo.fetchAssets();
+      final empId = targetEmployeeId.value.isNotEmpty
+          ? targetEmployeeId.value
+          : null;
+      final result = await repo.fetchAssets(employeeId: empId);
       if (result != null) {
         assets.assignAll(result);
+      } else {
+        assets.clear();
       }
+    } on ApiException catch (e) {
+      isAccessRestricted.value = true;
+      if (e.statusCode == 404) {
+        errorTitle.value = 'Not Found';
+      } else if (e.statusCode == 403 || e.isForbidden) {
+        errorTitle.value = 'Access Restricted';
+      } else {
+        errorTitle.value = 'Unable to Load';
+      }
+      accessRestrictedMessage.value = e.message.isNotEmpty
+          ? e.message
+          : 'Failed to load company assets.';
     } finally {
       isLoading.value = false;
     }

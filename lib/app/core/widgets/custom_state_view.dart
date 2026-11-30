@@ -142,12 +142,18 @@ class CustomStateView extends StatelessWidget {
               customAction!,
             ] else if (effectiveButtonAction != null && buttonText != null) ...[
               AppSpaces.vSpace20,
-              CustomButton(
-                text: buttonText!,
-                width: 130.w,
-                height: 42.h,
-                borderRadius: 10.r,
-                onPressed: effectiveButtonAction,
+              IntrinsicWidth(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: 140.w),
+                  child: CustomButton(
+                    text: buttonText!,
+                    fontSize: 13.sp,
+                    height: 42.h,
+                    padding: EdgeInsets.symmetric(horizontal: 20.w),
+                    borderRadius: 10.r,
+                    onPressed: effectiveButtonAction,
+                  ),
+                ),
               ),
             ],
           ],

@@ -38,6 +38,8 @@ class AttendanceHistoryController extends GetxController {
   final RxString targetEmployeeId = ''.obs;
   final RxString targetEmployeeName = ''.obs;
   final RxBool isAccessRestricted = false.obs;
+  final RxString errorTitle = 'Access Restricted'.obs;
+  final RxString accessRestrictedMessage = ''.obs;
 
   bool get isAuditMode => targetEmployeeId.value.isNotEmpty;
 
@@ -104,12 +106,16 @@ class AttendanceHistoryController extends GetxController {
 
   /// Loads live attendance history records from GET /me/attendance or GET /employees/{id}/attendance
   Future<void> loadTimesheet({String? from, String? to}) async {
-    if (!canViewAudit) {
+    if (targetEmployeeId.value.isEmpty && !canViewAudit) {
       isAccessRestricted.value = true;
+      errorTitle.value = 'Access Restricted';
+      accessRestrictedMessage.value =
+          'You do not have permission to view these attendance records.';
       timesheetResponse.value = null;
       return;
     }
     isAccessRestricted.value = false;
+    accessRestrictedMessage.value = '';
 
     try {
       isLoading.value = true;
@@ -133,10 +139,18 @@ class AttendanceHistoryController extends GetxController {
       }
       timesheetResponse.value = result;
     } on ApiException catch (e) {
-      if (e.isForbidden) {
-        isAccessRestricted.value = true;
-        timesheetResponse.value = null;
+      isAccessRestricted.value = true;
+      if (e.statusCode == 404) {
+        errorTitle.value = 'Not Found';
+      } else if (e.isForbidden) {
+        errorTitle.value = 'Access Restricted';
+      } else {
+        errorTitle.value = 'Unable to Load';
       }
+      accessRestrictedMessage.value = e.message.isNotEmpty
+          ? e.message
+          : 'Failed to load attendance records.';
+      timesheetResponse.value = null;
     } finally {
       isLoading.value = false;
     }

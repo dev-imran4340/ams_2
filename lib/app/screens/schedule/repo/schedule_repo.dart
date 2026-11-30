@@ -32,6 +32,8 @@ class ScheduleRepo {
       }
 
       return ScheduleResponseModel.fromJson(response);
+    } on ApiException {
+      rethrow;
     } catch (e, stackTrace) {
       ExceptionHandler.handle(
         ApiException(message: 'Failed to deserialize schedule response: $e'),
@@ -57,6 +59,7 @@ class ScheduleRepo {
         endpoint: ApiEndpoints.employeeSchedule(employeeId),
         queryParameters: queryParams.isNotEmpty ? queryParams : null,
         tag: '$_tag -> fetchEmployeeSchedule($employeeId)',
+        showToastOnError: false,
       );
 
       if (response == null || response is! Map<String, dynamic>) {
@@ -68,6 +71,8 @@ class ScheduleRepo {
       }
 
       return ScheduleResponseModel.fromJson(response);
+    } on ApiException {
+      rethrow;
     } catch (e, stackTrace) {
       ExceptionHandler.handle(
         ApiException(message: 'Failed to fetch employee schedule: $e'),

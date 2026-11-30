@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 
 import '../../../api/app_preferences.dart';
 import '../../../api/exception_handler.dart';
+import '../../../core/services/permission_service.dart';
 import '../../../core/utils/app_colors.dart';
 import '../../../core/widgets/custom_snackbar.dart';
 import '../../../routes/app_routes.dart';
@@ -243,133 +244,126 @@ class ProfileController extends GetxController {
     final isOther = isViewingOtherEmployee.value;
     final currentTargetId = activeEmployeeId.value ?? profile.value?.id;
     final currentTargetName = profile.value?.name;
+    final Map<String, dynamic>? employeeArgs =
+        isOther && currentTargetId != null && currentTargetId.isNotEmpty
+            ? {
+                'employeeId': currentTargetId,
+                'employeeName': currentTargetName,
+              }
+            : null;
 
-    // Check if the section belongs to a dedicated full feature route
+    // Verify module & permission access before navigating so AuthGuardMiddleware
+    // does not redirect back to /index and break the navigation stack / drawer.
+    if (!hasSectionAccess(key)) {
+      if (selectedSectionKey.value != key) {
+        selectedSectionKey.value = key;
+      }
+      return;
+    }
+
+    // Check if the section belongs to a dedicated full feature route.
     switch (key.toLowerCase()) {
       case 'schedule':
-        if (isOther) {
-          final hasPerm = AppPreferences.hasPermission('attendance.view', 'department') ||
-              AppPreferences.hasPermission('attendance.view', 'company');
-          if (!hasPerm) {
-            selectedSectionKey.value = key;
-            return;
-          }
-        }
-        Get.toNamed(Routes.SCHEDULE, arguments: isOther && currentTargetId != null ? {
-          'employeeId': currentTargetId,
-          'employeeName': currentTargetName,
-        } : null);
+        Get.toNamed(Routes.SCHEDULE, arguments: employeeArgs);
         return;
 
       case 'attendance':
-        if (isOther) {
-          final hasPerm = AppPreferences.hasPermission('attendance.view', 'department') ||
-              AppPreferences.hasPermission('attendance.view', 'company');
-          if (!hasPerm) {
-            selectedSectionKey.value = key;
-            return;
-          }
-        }
-        Get.toNamed(Routes.ATTENDANCE_HISTORY, arguments: isOther && currentTargetId != null ? {
-          'employeeId': currentTargetId,
-          'employeeName': currentTargetName,
-        } : null);
+        Get.toNamed(Routes.ATTENDANCE_HISTORY, arguments: employeeArgs);
         return;
 
       case 'leave':
-        if (isOther) {
-          final hasPerm = AppPreferences.hasPermission('leave.view', 'department') ||
-              AppPreferences.hasPermission('leave.view', 'company');
-          if (!hasPerm) {
-            selectedSectionKey.value = key;
-            return;
-          }
-          if (currentTargetId != null) {
-            Get.toNamed(Routes.ATTENDANCE_HISTORY, arguments: {
-              'employeeId': currentTargetId,
-              'employeeName': currentTargetName,
-            });
-            return;
-          }
-        } else {
-          Get.toNamed(Routes.LEAVE);
-          return;
-        }
-        break;
+        Get.toNamed(Routes.LEAVE, arguments: employeeArgs);
+        return;
 
       case 'pay':
-        if (!isOther) {
-          Get.toNamed(Routes.PAYROLL);
-          return;
-        }
-        // Viewing other employee: stay on tab to display clean friendly message
-        selectedSectionKey.value = key;
+        Get.toNamed(Routes.PAYROLL, arguments: employeeArgs);
         return;
 
       case 'money':
-        if (!isOther) {
-          Get.toNamed(Routes.LOANS);
-          return;
-        }
-        // Viewing other employee: stay on tab to display clean friendly message
-        selectedSectionKey.value = key;
+        Get.toNamed(Routes.LOANS, arguments: employeeArgs);
         return;
 
       case 'performance':
-        if (!isOther) {
-          Get.toNamed(Routes.EVALUATION);
-          return;
-        }
-        selectedSectionKey.value = key;
+        Get.toNamed(Routes.EVALUATION, arguments: employeeArgs);
         return;
 
       case 'assets':
-        if (!isOther) {
-          Get.toNamed(Routes.ASSETS);
-          return;
-        }
-        selectedSectionKey.value = key;
+        Get.toNamed(Routes.ASSETS, arguments: employeeArgs);
         return;
 
       case 'training':
-        if (!isOther) {
-          Get.toNamed(Routes.TRAINING);
-          return;
-        }
-        selectedSectionKey.value = key;
+        Get.toNamed(Routes.TRAINING, arguments: employeeArgs);
         return;
 
       case 'files':
-        if (!isOther) {
-          Get.toNamed(Routes.DOCUMENTS, arguments: {'tab': 1});
-          return;
-        }
-        break;
+        Get.toNamed(
+          Routes.DOCUMENTS,
+          arguments: {
+            'tab': 1,
+            ...?employeeArgs,
+          },
+        );
+        return;
 
       case 'documents':
-        if (!isOther) {
-          Get.toNamed(Routes.DOCUMENTS, arguments: {'tab': 0});
-          return;
-        }
-        break;
+        Get.toNamed(
+          Routes.DOCUMENTS,
+          arguments: {
+            'tab': 0,
+            ...?employeeArgs,
+          },
+        );
+        return;
 
       case 'onboarding':
-        if (!isOther) {
-          Get.toNamed(Routes.CHECKLISTS);
-          return;
-        }
-        break;
+        Get.toNamed(Routes.CHECKLISTS, arguments: employeeArgs);
+        return;
 
       case 'account':
-        if (!isOther) {
-          Get.toNamed(Routes.EMPLOYEE_CARD);
-          return;
-        }
-        break;
+        Get.toNamed(Routes.EMPLOYEE_CARD, arguments: employeeArgs);
+        return;
     }
 
     if (selectedSectionKey.value == key) return;
     selectedSectionKey.value = key;
+  }
+
+  /// Checks whether the current user has module & permission access for a section.
+  bool hasSectionAccess(String key) {
+    switch (key.toLowerCase()) {
+      case 'schedule':
+        return AppPreferences.hasPermission('schedules.view');
+      case 'attendance':
+        return AppPreferences.hasModule('attendance') &&
+            AppPreferences.hasPermission(AppPermissions.attendanceView);
+      case 'leave':
+        return AppPreferences.hasModule('leave') &&
+            AppPreferences.hasPermission('leave.view');
+      case 'pay':
+        return AppPreferences.hasModule('payroll') &&
+            AppPreferences.hasPermission('pay.view');
+      case 'money':
+        return AppPreferences.hasModule('loans_expenses') &&
+            AppPreferences.hasPermission('money.view');
+      case 'performance':
+        return AppPreferences.hasModule('performance') &&
+            AppPreferences.hasPermission('performance.view');
+      case 'assets':
+        return AppPreferences.hasModule('onboarding') &&
+            AppPreferences.hasPermission(AppPermissions.assetsView);
+      case 'training':
+        return AppPreferences.hasModule('onboarding') &&
+            AppPreferences.hasPermission(AppPermissions.trainingView);
+      case 'files':
+      case 'documents':
+        return AppPreferences.hasModule('documents') &&
+            AppPreferences.hasPermission(AppPermissions.documentsView);
+      case 'onboarding':
+        return AppPreferences.hasModule('onboarding') &&
+            AppPreferences.hasPermission(AppPermissions.onboardingManage);
+      default:
+        return true;
+    }
   }
 
   /// List of active sections available on current profile

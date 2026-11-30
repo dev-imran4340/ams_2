@@ -62,7 +62,7 @@ class MockAssetRepo extends AssetRepo {
   ];
 
   @override
-  Future<List<AssetAssignmentModel>?> fetchAssets() async {
+  Future<List<AssetAssignmentModel>?> fetchAssets({String? employeeId}) async {
     return mockAssignments;
   }
 

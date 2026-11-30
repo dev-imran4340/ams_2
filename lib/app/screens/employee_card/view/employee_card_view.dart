@@ -69,6 +69,17 @@ class EmployeeCardView extends GetView<EmployeeCardController> {
                           );
                         }
 
+                        if (controller.errorMessage.value.isNotEmpty) {
+                          return CustomStateView.error(
+                            title: controller.errorTitle.value.isNotEmpty
+                                ? controller.errorTitle.value
+                                : 'Unable to Load',
+                            message: controller.errorMessage.value,
+                            buttonText: 'Go Back',
+                            onRetry: () => Get.back(),
+                          );
+                        }
+
                         final card = controller.cardData.value;
                         if (card == null) {
                           return CustomStateView.empty(

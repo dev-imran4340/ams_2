@@ -73,7 +73,7 @@ class ScheduleView extends GetView<ScheduleController> {
 
                       if (controller.errorMessage.value.isNotEmpty) {
                         return CustomStateView.error(
-                          title: 'Access Restricted',
+                          title: controller.errorTitle.value,
                           message: controller.errorMessage.value,
                           buttonText: 'Go Back',
                           onRetry: () => Get.back(),

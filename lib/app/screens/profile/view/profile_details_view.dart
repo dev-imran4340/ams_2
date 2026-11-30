@@ -9,7 +9,6 @@ import '../../../core/widgets/custom_screen_header.dart';
 import '../../../core/widgets/custom_state_view.dart';
 import '../../../core/widgets/employee_ambient_header.dart';
 import '../../../core/widgets/network_boundary_wrapper.dart';
-import '../../../routes/app_routes.dart';
 import '../controller/profile_controller.dart';
 import 'components/profile_account_tab.dart';
 import 'components/profile_bank_tab.dart';
@@ -290,7 +289,16 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
 
   /// Builds the view corresponding to the active section tab
   Widget _buildSectionContent(String key) {
-    final isOther = controller.isViewingOtherEmployee.value;
+    final bool isOther = controller.isViewingOtherEmployee.value;
+
+    if (!controller.hasSectionAccess(key)) {
+      return CustomStateView.empty(
+        key: ValueKey('tab_no_access_${key.toLowerCase()}'),
+        icon: Icons.lock_outline_rounded,
+        title: 'No Access',
+        message: 'You do not have permission to access this section.',
+      );
+    }
 
     switch (key.toLowerCase()) {
       case 'overview':
@@ -312,7 +320,7 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
           title: 'Company Documents & Policies',
           message: 'Browse company HR policies, handbooks, guidelines, and official compliance documents.',
           buttonText: 'Open Documents & Policies',
-          onAction: () => Get.toNamed(Routes.DOCUMENTS, arguments: {'tab': 0}),
+          onAction: () => controller.selectSection('documents'),
         );
 
       case 'files':
@@ -325,7 +333,7 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
           title: 'Employee Personal Files',
           message: 'Access your personal employee files, credentials, contracts, and issued letters.',
           buttonText: 'Open Employee Files',
-          onAction: () => Get.toNamed(Routes.DOCUMENTS, arguments: {'tab': 1}),
+          onAction: () => controller.selectSection('files'),
         );
 
       case 'bank':
@@ -341,36 +349,36 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
         return CustomStateView.empty(
           key: const ValueKey('tab_empty_schedule'),
           icon: Icons.calendar_month_outlined,
-          title: 'Schedule Access Restricted',
+          title: 'Work Schedule & Rota',
           message: isOther
-              ? 'You do not have department/company permission to audit this employee’s work schedule.'
+              ? 'View this employee’s assigned shift rota and working hours.'
               : 'Your assigned shift rota and working hours are managed under Attendance.',
-          buttonText: isOther ? null : 'Open Schedule',
-          onAction: isOther ? null : () => Get.toNamed(Routes.SCHEDULE),
+          buttonText: 'Open Schedule',
+          onAction: () => controller.selectSection('schedule'),
         );
 
       case 'attendance':
         return CustomStateView.empty(
           key: const ValueKey('tab_empty_attendance'),
           icon: Icons.history_rounded,
-          title: 'Attendance Access Restricted',
+          title: 'Attendance History',
           message: isOther
-              ? 'You do not have department/company permission to view this employee’s timesheet logs.'
+              ? 'View this employee’s attendance punch logs and timesheets.'
               : 'Attendance punch logs and shifts can be viewed directly from Attendance History.',
-          buttonText: isOther ? null : 'Open Attendance History',
-          onAction: isOther ? null : () => Get.toNamed(Routes.ATTENDANCE_HISTORY),
+          buttonText: 'Open Attendance History',
+          onAction: () => controller.selectSection('attendance'),
         );
 
       case 'leave':
         return CustomStateView.empty(
           key: const ValueKey('tab_empty_leave'),
           icon: Icons.beach_access_outlined,
-          title: 'Leave Records Access',
+          title: 'Leave Management',
           message: isOther
-              ? 'You do not have permission to audit leave records for this employee.'
+              ? 'View this employee’s leave balances and applications.'
               : 'Your leave balance and applications are managed in Leave Management.',
-          buttonText: isOther ? null : 'Open Leave Management',
-          onAction: isOther ? null : () => Get.toNamed(Routes.LEAVE),
+          buttonText: 'Open Leave Management',
+          onAction: () => controller.selectSection('leave'),
         );
 
       case 'pay':
@@ -379,10 +387,10 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
           icon: Icons.receipt_long_outlined,
           title: 'Payroll Details',
           message: isOther
-              ? 'Confidential: Salary and payslip records are strictly confidential and restricted to authorized payroll officers.'
+              ? 'View this employee’s salary structure and monthly payslips.'
               : 'Access your salary structure and monthly payslips via Payroll & Payslips.',
-          buttonText: isOther ? null : 'Open Payroll & Payslips',
-          onAction: isOther ? null : () => Get.toNamed(Routes.PAYROLL),
+          buttonText: 'Open Payroll & Payslips',
+          onAction: () => controller.selectSection('pay'),
         );
 
       case 'money':
@@ -391,10 +399,10 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
           icon: Icons.account_balance_wallet_outlined,
           title: 'Loans & Money Requests',
           message: isOther
-              ? 'Confidential: Employee loans, advance requests, and expense claims are private to the employee and finance department.'
+              ? 'View this employee’s loans, advance requests, and expense claims.'
               : 'Submit and track staff loans, salary advances, and expenses via Money Requests.',
-          buttonText: isOther ? null : 'Open Loans & Money Requests',
-          onAction: isOther ? null : () => Get.toNamed(Routes.LOANS),
+          buttonText: 'Open Loans & Money Requests',
+          onAction: () => controller.selectSection('money'),
         );
 
       case 'performance':
@@ -403,10 +411,10 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
           icon: Icons.trending_up_rounded,
           title: 'Performance & Appraisals',
           message: isOther
-              ? 'No active appraisal review or KPI criteria report is currently open for this profile cycle.'
+              ? 'View this employee’s appraisal cycles, KPIs, and performance evaluations.'
               : 'Review your appraisal cycles, KPIs, and performance evaluations in Performance.',
-          buttonText: isOther ? null : 'Open Performance & Evaluations',
-          onAction: isOther ? null : () => Get.toNamed(Routes.EVALUATION),
+          buttonText: 'Open Performance & Evaluations',
+          onAction: () => controller.selectSection('performance'),
         );
 
       case 'onboarding':
@@ -415,10 +423,10 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
           icon: Icons.checklist_rounded,
           title: 'Onboarding & Checklists',
           message: isOther
-              ? 'Confidential: Joining & leaving checklists are restricted to the employee and HR managers.'
+              ? 'View this employee’s active and completed onboarding and offboarding checklist tasks.'
               : 'Review your active and completed onboarding and offboarding checklist tasks.',
-          buttonText: isOther ? null : 'Open Checklists',
-          onAction: isOther ? null : () => Get.toNamed(Routes.CHECKLISTS),
+          buttonText: 'Open Checklists',
+          onAction: () => controller.selectSection('onboarding'),
         );
 
       case 'assets':
@@ -427,10 +435,10 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
           icon: Icons.devices_other_rounded,
           title: 'Company Assets & Equipment',
           message: isOther
-              ? 'Confidential: Equipment and hardware inventory is restricted to the assigned employee and IT asset officers.'
+              ? 'View laptops, monitors, SIM cards, and company hardware assigned to this employee.'
               : 'View, track, and acknowledge laptops, monitors, SIM cards, and company hardware assigned to you.',
-          buttonText: isOther ? null : 'Open Company Assets',
-          onAction: isOther ? null : () => Get.toNamed(Routes.ASSETS),
+          buttonText: 'Open Company Assets',
+          onAction: () => controller.selectSection('assets'),
         );
 
       case 'training':
@@ -439,10 +447,10 @@ class _ProfileDetailsViewState extends State<ProfileDetailsView> {
           icon: Icons.school_outlined,
           title: 'Training & Development',
           message: isOther
-              ? 'Confidential: Enrolled training records and development certifications are restricted to employee and HR officers.'
+              ? 'View this employee’s required compliance courses, training records, and certifications.'
               : 'Review your required compliance courses, training records, and earned certifications.',
-          buttonText: isOther ? null : 'Open Training & Certifications',
-          onAction: isOther ? null : () => Get.toNamed(Routes.TRAINING),
+          buttonText: 'Open Training & Certifications',
+          onAction: () => controller.selectSection('training'),
         );
 
       default:

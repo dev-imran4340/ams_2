@@ -1,7 +1,7 @@
 // ignore_for_file: constant_identifier_names
 
 abstract class Routes {
-  static const SPLASH = '/splash';
+  static const ONBOARDING = '/onboarding';
   static const LOGIN = '/login';
   static const FORGOT_PASSWORD = '/forgot-password';
   static const RESET_PASSWORD = '/reset-password';

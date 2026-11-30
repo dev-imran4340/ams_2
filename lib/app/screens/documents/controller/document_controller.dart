@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:open_filex/open_filex.dart';
 
 import '../../../api/app_preferences.dart';
+import '../../../api/exception_handler.dart';
 import '../../../core/services/permission_service.dart';
 import '../../../core/widgets/custom_snackbar.dart';
 import '../../../routes/app_routes.dart';
@@ -22,7 +23,10 @@ class DocumentController extends GetxController {
   final RxBool isLetterDetailsLoading = false.obs;
   final RxBool isSubmitting = false.obs;
   final RxBool isAccessRestricted = false.obs;
+  final RxString errorTitle = 'Access Restricted'.obs;
   final RxString accessRestrictedMessage = ''.obs;
+  final RxString targetEmployeeId = ''.obs;
+  final RxString targetEmployeeName = ''.obs;
 
   bool get canViewDocuments =>
       AppPreferences.hasPermission(AppPermissions.documentsView);
@@ -67,6 +71,12 @@ class DocumentController extends GetxController {
   void _handleArguments() {
     final args = Get.arguments;
     if (args is Map) {
+      if (args['employeeId'] != null) {
+        targetEmployeeId.value = args['employeeId'].toString();
+      }
+      if (args['employeeName'] != null) {
+        targetEmployeeName.value = args['employeeName'].toString();
+      }
       if (args['tab'] is int) {
         selectedTabIndex.value = args['tab'] as int;
       }
@@ -83,24 +93,41 @@ class DocumentController extends GetxController {
     }
   }
 
-  /// Loads both /me/documents and /company-documents concurrently
+  /// Loads both /me/documents (or /employees/{id}/documents) and /company-documents concurrently
   Future<void> loadAllDocuments({bool isRefresh = false}) async {
-    if (!canViewDocuments) {
+    if (targetEmployeeId.value.isEmpty && !canViewDocuments) {
       isAccessRestricted.value = true;
+      errorTitle.value = 'Access Restricted';
       accessRestrictedMessage.value =
           'You do not have permission to view documents and policies.';
       return;
     }
     isAccessRestricted.value = false;
+    accessRestrictedMessage.value = '';
     try {
       isLoading.value = true;
+      final empId = targetEmployeeId.value.isNotEmpty
+          ? targetEmployeeId.value
+          : null;
       final results = await Future.wait([
-        repo.fetchMeDocuments(),
+        repo.fetchMeDocuments(employeeId: empId),
         repo.fetchCompanyDocuments(),
       ]);
 
       meDocuments.value = results[0] as MeDocumentsModel;
       companyDocuments.assignAll(results[1] as List<CompanyDocumentListItemModel>);
+    } on ApiException catch (e) {
+      isAccessRestricted.value = true;
+      if (e.statusCode == 404) {
+        errorTitle.value = 'Not Found';
+      } else if (e.statusCode == 403 || e.isForbidden) {
+        errorTitle.value = 'Access Restricted';
+      } else {
+        errorTitle.value = 'Unable to Load';
+      }
+      accessRestrictedMessage.value = e.message.isNotEmpty
+          ? e.message
+          : 'Failed to load documents.';
     } finally {
       isLoading.value = false;
     }
@@ -336,8 +363,9 @@ class DocumentController extends GetxController {
   Future<void> downloadAndOpenPolicyFile(
     String id,
     int version,
-    String fileName,
-  ) async {
+    String fileName, {
+    String? versionId,
+  }) async {
     final key = '$id-$version';
     if (downloadingFileIds.contains(key)) return;
 
@@ -346,6 +374,7 @@ class DocumentController extends GetxController {
       final file = await repo.downloadCompanyPolicyFile(
         id,
         version,
+        versionId: versionId,
         fileName: fileName,
       );
       if (file != null && await file.exists()) {
@@ -355,6 +384,11 @@ class DocumentController extends GetxController {
             message: 'File downloaded to ${file.path}',
           );
         }
+      } else {
+        CustomSnackbar.showError(
+          title: 'Open Failed',
+          message: 'Could not download policy file.',
+        );
       }
     } finally {
       downloadingFileIds.remove(key);

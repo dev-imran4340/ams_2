@@ -11,12 +11,14 @@ import '../model/payroll_model.dart';
 class PayrollRepo {
   static const String _originTag = 'PayrollRepo / PayrollScreen';
 
-  /// Fetches historical finalized payslips for authenticated employee (GET /api/v1/me/payslips)
-  Future<List<PayslipSummaryModel>> fetchPayslips() async {
-    const methodTag = '$_originTag -> fetchPayslips()';
+  /// Fetches historical finalized payslips (GET /me/payslips or /employees/{id}/payslips)
+  Future<List<PayslipSummaryModel>> fetchPayslips({String? employeeId}) async {
+    final methodTag = '$_originTag -> fetchPayslips(${employeeId ?? "me"})';
     try {
       final response = await ApiClient.request(
-        endpoint: ApiEndpoints.mePayslips,
+        endpoint: employeeId != null && employeeId.isNotEmpty
+            ? ApiEndpoints.employeePayslips(employeeId)
+            : ApiEndpoints.mePayslips,
         method: HttpMethod.get,
         tag: methodTag,
         showToastOnError: false,
@@ -33,7 +35,9 @@ class PayrollRepo {
       }
       return [];
     } on ApiException catch (e) {
-      if (e.statusCode == 403) {
+      if ((employeeId != null && employeeId.isNotEmpty) ||
+          e.statusCode == 403 ||
+          e.statusCode == 404) {
         rethrow;
       }
       return [];
@@ -75,12 +79,14 @@ class PayrollRepo {
     }
   }
 
-  /// Fetches active salary structure and formula lines (GET /api/v1/me/salary)
-  Future<SalaryStructureModel?> fetchActiveSalary() async {
-    const methodTag = '$_originTag -> fetchActiveSalary()';
+  /// Fetches active salary structure and formula lines (GET /me/salary or /employees/{id}/salary)
+  Future<SalaryStructureModel?> fetchActiveSalary({String? employeeId}) async {
+    final methodTag = '$_originTag -> fetchActiveSalary(${employeeId ?? "me"})';
     try {
       final response = await ApiClient.request(
-        endpoint: ApiEndpoints.meSalary,
+        endpoint: employeeId != null && employeeId.isNotEmpty
+            ? ApiEndpoints.employeeSalary(employeeId)
+            : ApiEndpoints.meSalary,
         method: HttpMethod.get,
         tag: methodTag,
         showToastOnError: false,

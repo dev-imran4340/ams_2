@@ -303,6 +303,7 @@ class PolicyDetailsView extends GetView<DocumentController> {
                                                   policy.id,
                                                   curVer.version,
                                                   curVer.fileName!,
+                                                  versionId: curVer.id,
                                                 ),
                                               );
                                             }),
@@ -447,6 +448,58 @@ class PolicyDetailsView extends GetView<DocumentController> {
                                                   ],
                                                 ),
                                               ),
+                                              AppSpaces.hSpace8,
+                                              Obx(() {
+                                                final dlKey =
+                                                    '${policy.id}-${v.version}';
+                                                final isDl = controller
+                                                    .downloadingFileIds
+                                                    .contains(dlKey);
+                                                return InkWell(
+                                                  onTap: isDl
+                                                      ? null
+                                                      : () => controller
+                                                          .downloadAndOpenPolicyFile(
+                                                        policy.id,
+                                                        v.version,
+                                                        v.fileName ??
+                                                            '${policy.title}_v${v.version}.pdf',
+                                                        versionId: v.id,
+                                                      ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          8.r),
+                                                  child: Container(
+                                                    padding: EdgeInsets.all(8.r),
+                                                    decoration: BoxDecoration(
+                                                      color: AppColors.secondary
+                                                          .withValues(
+                                                              alpha: 0.12),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8.r),
+                                                    ),
+                                                    child: isDl
+                                                        ? SizedBox(
+                                                            width: 16.w,
+                                                            height: 16.w,
+                                                            child:
+                                                                CircularProgressIndicator(
+                                                              strokeWidth: 2.w,
+                                                              color: AppColors
+                                                                  .secondary,
+                                                            ),
+                                                          )
+                                                        : Icon(
+                                                            Icons
+                                                                .picture_as_pdf_rounded,
+                                                            size: 18.sp,
+                                                            color: AppColors
+                                                                .secondary,
+                                                          ),
+                                                  ),
+                                                );
+                                              }),
                                             ],
                                           ),
                                         );

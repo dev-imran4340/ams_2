@@ -72,7 +72,7 @@ class DashboardQuickActions extends StatelessWidget {
       actions.add(
         _QuickActionItem(
           icon: Icons.groups_rounded,
-          title: 'Employees',
+          title: 'View\nEmployees',
           color: AppColors.primary,
           onTap: () {
             HapticFeedback.lightImpact();

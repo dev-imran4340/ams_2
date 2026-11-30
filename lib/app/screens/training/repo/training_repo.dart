@@ -6,14 +6,16 @@ import '../model/training_model.dart';
 class TrainingRepo {
   final String _tag = 'TrainingRepo / TrainingScreen';
 
-  /// GET /me/training
+  /// GET /me/training or /employees/{id}/training
   /// Fetches required compliance courses and employee training certification history.
   /// Zero Dummy / Fallback Policy: Returns live mapped model or null on error.
-  Future<TrainingDataModel?> fetchTraining() async {
-    final methodTag = '$_tag -> fetchTraining()';
+  Future<TrainingDataModel?> fetchTraining({String? employeeId}) async {
+    final methodTag = '$_tag -> fetchTraining(${employeeId ?? "me"})';
     try {
       final response = await ApiClient.request(
-        endpoint: ApiEndpoints.meTraining,
+        endpoint: employeeId != null && employeeId.isNotEmpty
+            ? ApiEndpoints.employeeTraining(employeeId)
+            : ApiEndpoints.meTraining,
         method: HttpMethod.get,
         tag: methodTag,
         showToastOnError: false,
@@ -27,6 +29,13 @@ class TrainingRepo {
             response.containsKey('records')) {
           return TrainingDataModel.fromJson(response);
         }
+      }
+      return null;
+    } on ApiException catch (e) {
+      if ((employeeId != null && employeeId.isNotEmpty) ||
+          e.statusCode == 403 ||
+          e.statusCode == 404) {
+        rethrow;
       }
       return null;
     } catch (e, stackTrace) {

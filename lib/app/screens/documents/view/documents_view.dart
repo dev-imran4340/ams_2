@@ -105,7 +105,7 @@ class DocumentsView extends GetView<DocumentController> {
                                   if (controller.isAccessRestricted.value) {
                                     return Center(
                                       child: CustomStateView.error(
-                                        title: 'Access Restricted',
+                                        title: controller.errorTitle.value,
                                         message: controller.accessRestrictedMessage.value.isNotEmpty
                                             ? controller.accessRestrictedMessage.value
                                             : 'You do not have permission to view documents and policies.',

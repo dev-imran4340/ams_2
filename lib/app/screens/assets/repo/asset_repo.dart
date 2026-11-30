@@ -6,14 +6,16 @@ import '../model/asset_model.dart';
 class AssetRepo {
   final String _tag = 'AssetRepo / AssetsScreen';
 
-  /// GET /me/assets
-  /// Fetches equipment and company hardware assigned to the current employee.
+  /// GET /me/assets or /employees/{id}/assets
+  /// Fetches equipment and company hardware assigned to the employee.
   /// Zero Dummy / Fallback Policy: Returns live mapped model list or null on error.
-  Future<List<AssetAssignmentModel>?> fetchAssets() async {
-    final methodTag = '$_tag -> fetchAssets()';
+  Future<List<AssetAssignmentModel>?> fetchAssets({String? employeeId}) async {
+    final methodTag = '$_tag -> fetchAssets(${employeeId ?? "me"})';
     try {
       final response = await ApiClient.request(
-        endpoint: ApiEndpoints.meAssets,
+        endpoint: employeeId != null && employeeId.isNotEmpty
+            ? ApiEndpoints.employeeAssets(employeeId)
+            : ApiEndpoints.meAssets,
         method: HttpMethod.get,
         tag: methodTag,
         showToastOnError: false,
@@ -27,6 +29,13 @@ class AssetRepo {
               .map((item) => AssetAssignmentModel.fromJson(item))
               .toList();
         }
+      }
+      return null;
+    } on ApiException catch (e) {
+      if ((employeeId != null && employeeId.isNotEmpty) ||
+          e.statusCode == 403 ||
+          e.statusCode == 404) {
+        rethrow;
       }
       return null;
     } catch (e, stackTrace) {

@@ -5,13 +5,14 @@ import 'app_routes.dart';
 import 'auth_guard_middleware.dart';
 import '../core/services/permission_service.dart';
 
-import '../screens/splash/view/splash_view.dart';
-import '../screens/splash/controller/splash_controller.dart';
-
 import '../screens/auth/view/login_view.dart';
 import '../screens/auth/view/forgot_password_view.dart';
 import '../screens/auth/controller/auth_controller.dart';
 import '../screens/auth/repo/auth_repo.dart';
+
+import '../screens/onboarding/view/onboarding_view.dart';
+import '../screens/onboarding/controller/onboarding_controller.dart';
+import '../screens/onboarding/repo/onboarding_repo.dart';
 
 import '../screens/index/view/index_view.dart';
 import '../screens/index/controller/index_controller.dart';
@@ -139,20 +140,21 @@ import '../screens/company/kiosk_setup/view/kiosk_setup_view.dart';
 import '../screens/kiosk/view/kiosk_main_view.dart';
 
 class AppPages {
-  // Initial Entry Route
-  static const INITIAL = Routes.SPLASH;
+  // Default Fallback Entry Route (resolved dynamically in main.dart)
+  static const INITIAL = Routes.LOGIN;
 
   static final routes = [
-    // 1. Splash Screen
+    // 0. First-Time Install Onboarding Screen
     GetPage(
-      name: Routes.SPLASH,
-      page: () => const SplashView(),
+      name: Routes.ONBOARDING,
+      page: () => const OnboardingView(),
       binding: BindingsBuilder(() {
-        Get.lazyPut(() => SplashController(), fenix: true);
+        Get.lazyPut(() => OnboardingRepo(), fenix: true);
+        Get.lazyPut(() => OnboardingController(repo: Get.find()), fenix: true);
       }),
     ),
 
-    // 2. Authentication Screen
+    // 1. Authentication Screen
     GetPage(
       name: Routes.LOGIN,
       page: () => const LoginView(),

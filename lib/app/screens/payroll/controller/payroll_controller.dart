@@ -17,7 +17,10 @@ class PayrollController extends GetxController {
   // Module & Permission State
   final RxBool isPayrollModuleActive = true.obs;
   final RxBool isAccessRestricted = false.obs;
+  final RxString errorTitle = 'Access Restricted'.obs;
   final RxString accessRestrictedMessage = ''.obs;
+  final RxString targetEmployeeId = ''.obs;
+  final RxString targetEmployeeName = ''.obs;
 
   // View States
   final RxBool isLoading = false.obs;
@@ -37,6 +40,15 @@ class PayrollController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    final args = Get.arguments;
+    if (args is Map) {
+      if (args['employeeId'] != null) {
+        targetEmployeeId.value = args['employeeId'].toString();
+      }
+      if (args['employeeName'] != null) {
+        targetEmployeeName.value = args['employeeName'].toString();
+      }
+    }
     _checkModuleGate();
     loadPayrollData();
   }
@@ -50,6 +62,10 @@ class PayrollController extends GetxController {
 
   /// Verifies active payroll subscription module and pay.view permission before triggering requests
   void _checkModuleGate() {
+    if (targetEmployeeId.value.isNotEmpty) {
+      isPayrollModuleActive.value = true;
+      return;
+    }
     if (Get.isRegistered<SessionMeController>()) {
       final session = Get.find<SessionMeController>();
       final hasModule = session.hasModule('payroll');
@@ -57,6 +73,7 @@ class PayrollController extends GetxController {
       isPayrollModuleActive.value = hasModule && hasPermission;
       if (!isPayrollModuleActive.value) {
         isAccessRestricted.value = true;
+        errorTitle.value = 'Access Restricted';
         accessRestrictedMessage.value = !hasModule
             ? 'Payroll module is not included in your company subscription.'
             : 'You do not have permission to access Payroll & Payslips.';
@@ -76,21 +93,30 @@ class PayrollController extends GetxController {
       isAccessRestricted.value = false;
       accessRestrictedMessage.value = '';
 
+      final empId = targetEmployeeId.value.isNotEmpty
+          ? targetEmployeeId.value
+          : null;
+
       // Concurrent fetch for optimum response latency
       final results = await Future.wait([
-        repo.fetchPayslips(),
-        repo.fetchActiveSalary(),
+        repo.fetchPayslips(employeeId: empId),
+        repo.fetchActiveSalary(employeeId: empId),
       ]);
 
       payslips.assignAll(results[0] as List<PayslipSummaryModel>);
       salaryStructure.value = results[1] as SalaryStructureModel?;
     } on ApiException catch (e) {
-      if (e.statusCode == 403) {
-        isAccessRestricted.value = true;
-        accessRestrictedMessage.value = e.message.isNotEmpty
-            ? e.message
-            : 'You do not have permission to access Payroll & Payslips.';
+      isAccessRestricted.value = true;
+      if (e.statusCode == 404) {
+        errorTitle.value = 'Not Found';
+      } else if (e.statusCode == 403 || e.isForbidden) {
+        errorTitle.value = 'Access Restricted';
+      } else {
+        errorTitle.value = 'Unable to Load';
       }
+      accessRestrictedMessage.value = e.message.isNotEmpty
+          ? e.message
+          : 'Failed to load payroll records.';
     } catch (_) {
       // Handled cleanly via empty or error state view without crashing
     } finally {

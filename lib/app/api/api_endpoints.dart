@@ -20,6 +20,14 @@ class ApiEndpoints {
   // 3. Employees (Team and Colleagues)
   static const String employees = '/employees';
   static String employeeDetails(String id) => '/employees/$id';
+  static String employeePayslips(String id) => '/employees/$id/payslips';
+  static String employeeSalary(String id) => '/employees/$id/salary';
+  static String employeeMoneyRequests(String id) => '/employees/$id/money-requests';
+  static String employeeAssets(String id) => '/employees/$id/assets';
+  static String employeeTraining(String id) => '/employees/$id/training';
+  static String employeeDocuments(String id) => '/employees/$id/documents';
+  static String employeeChecklists(String id) => '/employees/$id/checklists';
+  static String employeeCard(String id) => '/employees/$id/card';
 
   // 4. Universal Requests & Approvals Inbox (Phase 7 Live Engine)
   static const String approvals = '/approvals';
@@ -97,6 +105,7 @@ class ApiEndpoints {
   static String companyDocumentDetails(String id) => '/company-documents/$id';
   static String companyDocumentAcknowledge(String id) => '/company-documents/$id/acknowledge';
   static String companyDocumentVersionFile(String id, int version) => '/company-documents/$id/versions/$version/file';
+  static String companyDocumentLibraryFile(String documentId, String versionId) => 'https://ams-hrpayroll.com/documents/library/$documentId/versions/$versionId';
   static String letterDetails(String id) => '/letters/$id';
   static String letterPdf(String id) => '/letters/$id/pdf';
   static const String meLetterRequests = '/me/letter-requests';

@@ -58,45 +58,46 @@ class TrainingView extends GetView<TrainingController> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Component 1: Telemetry Metrics
-                      const TrainingTelemetryStrip(),
+                            const TrainingTelemetryStrip(),
 
-                      AppSpaces.vSpace14,
+                            AppSpaces.vSpace14,
 
-                      // Component 2: Main View Tab Selector (Required vs Records)
-                      _buildMainTabSelector(),
+                            // Component 2: Main View Tab Selector (Required vs Records)
+                            _buildMainTabSelector(),
 
-                      // Component 2b: Records Status Filters (if on Records tab)
-                      Obx(() {
-                        if (controller.selectedViewTab.value != 'Records') {
-                          return const SizedBox.shrink();
-                        }
-                        return Column(
-                          children: [
+                            // Component 2b: Records Status Filters (if on Records tab)
+                            Obx(() {
+                              if (controller.selectedViewTab.value !=
+                                  'Records') {
+                                return const SizedBox.shrink();
+                              }
+                              return Column(
+                                children: [
+                                  AppSpaces.vSpace10,
+                                  _buildRecordFilters(),
+                                ],
+                              );
+                            }),
+
+                            AppSpaces.vSpace26,
+
+                            // Section Header: Count
+                            _buildSectionHeader(),
+
                             AppSpaces.vSpace10,
-                            _buildRecordFilters(),
+
+                            // Component 3: Dynamic Course / Records List
+                            _buildContentList(context),
+
+                            // Bottom clearance for navigation
+                            SizedBox(height: 80.h),
                           ],
-                        );
-                      }),
-
-                      AppSpaces.vSpace16,
-
-                      // Section Header: Count
-                      _buildSectionHeader(),
-
-                      AppSpaces.vSpace10,
-
-                      // Component 3: Dynamic Course / Records List
-                      _buildContentList(context),
-
-                      // Bottom clearance for navigation
-                      SizedBox(height: 80.h),
-                    ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ),
-                  ],
-                ),
             ),
           ],
         ),
@@ -171,8 +172,9 @@ class TrainingView extends GetView<TrainingController> {
                   title,
                   style: AppTextStyles.text12.copyWith(
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    color:
-                        isSelected ? AppColors.white : AppColors.subTextColor,
+                    color: isSelected
+                        ? AppColors.white
+                        : AppColors.subTextColor,
                   ),
                 ),
               ],
@@ -223,8 +225,9 @@ class TrainingView extends GetView<TrainingController> {
                     child: Text(
                       filter,
                       style: AppTextStyles.text10.copyWith(
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.w600,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w600,
                         color: isSelected
                             ? AppColors.white
                             : AppColors.subTextColor,
@@ -249,13 +252,13 @@ class TrainingView extends GetView<TrainingController> {
 
       final title = isRequiredTab
           ? (controller.selectedTelemetryId.value == 'compliant'
-              ? 'Compliant Courses'
-              : controller.selectedTelemetryId.value == 'pending'
-                  ? 'Pending Courses'
-                  : 'Required Courses')
+                ? 'Compliant Courses'
+                : controller.selectedTelemetryId.value == 'pending'
+                ? 'Pending Courses'
+                : 'Required Courses')
           : (controller.selectedRecordFilter.value == 'All'
-              ? 'Training Records'
-              : '${controller.selectedRecordFilter.value} Records');
+                ? 'Training Records'
+                : '${controller.selectedRecordFilter.value} Records');
 
       return Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -293,7 +296,7 @@ class TrainingView extends GetView<TrainingController> {
           padding: EdgeInsets.symmetric(vertical: 40.h),
           child: Center(
             child: CustomStateView.error(
-              title: 'Access Restricted',
+              title: controller.errorTitle.value,
               message: controller.accessRestrictedMessage.value.isNotEmpty
                   ? controller.accessRestrictedMessage.value
                   : 'You do not have permission to view training records.',
@@ -369,10 +372,7 @@ class TrainingView extends GetView<TrainingController> {
           separatorBuilder: (_, _) => AppSpaces.vSpace12,
           itemBuilder: (context, index) {
             final item = list[index];
-            return TrainingRecordCard(
-              key: ValueKey(item.id),
-              record: item,
-            );
+            return TrainingRecordCard(key: ValueKey(item.id), record: item);
           },
         );
       }

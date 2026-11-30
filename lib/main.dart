@@ -1,20 +1,25 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:ams_2/firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 
 import 'app/api/app_preferences.dart';
 import 'app/core/theme/app_theme.dart';
 import 'app/core/utils/auto_scroll_navigator_observer.dart';
+import 'app/core/utils/device_info_helper.dart';
 import 'app/services/push_notification_service.dart';
 import 'app/routes/app_pages.dart';
+import 'app/routes/app_routes.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
   // Set system UI overlay defaults to prevent black/white flashes during screen transitions
   SystemChrome.setSystemUIOverlayStyle(
@@ -40,14 +45,8 @@ Future<void> main() async {
   //   },
   // );
 
-  // Initialize GetStorage persistence
+  // Initialize GetStorage persistence (required synchronously to resolve initial route)
   await AppPreferences.init();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-);
-
-  // Initialize Firebase Cloud Messaging & Push Notification Service
-  await PushNotificationService.instance.initialize();
 
   // Intercept and gracefully silence known platform plugin race conditions
   // (e.g. camera_avfoundation buffer drain race condition during stopImageStream on iOS)
@@ -61,12 +60,75 @@ Future<void> main() async {
     return false;
   };
 
-  runApp(const MyApp());
+  final initialRoute = _resolveInitialRoute();
+
+  runApp(MyApp(initialRoute: initialRoute));
+
+  // Run heavy / network-dependent initializations in background so app boots instantly
+  unawaited(_runDeferredStartupTasks());
 }
 
+/// Resolves the initial route synchronously from cached AppPreferences.
+String _resolveInitialRoute() {
+  try {
+    if (AppPreferences.isKioskProvisioned) {
+      return Routes.KIOSK_MAIN;
+    }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+    final String? token = AppPreferences.token;
+    final bool isLoggedIn = AppPreferences.isLoggedIn;
+
+    if (token != null && token.trim().isNotEmpty && isLoggedIn) {
+      return AppPreferences.isCompanyMode
+          ? Routes.COMPANY_DASHBOARD
+          : Routes.INDEX;
+    }
+
+    if (!AppPreferences.hasSeenOnboarding) {
+      return Routes.ONBOARDING;
+    }
+
+    return Routes.LOGIN;
+  } catch (_) {
+    return Routes.LOGIN;
+  }
+}
+
+/// Runs Firebase, Push Notifications, and Device Info setup asynchronously after first frame.
+Future<void> _runDeferredStartupTasks() async {
+  try {
+    await Future.wait([
+      DeviceInfoHelper.initDeviceInfo(),
+      () async {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+        await PushNotificationService.instance.initialize();
+        await PushNotificationService.instance.registerDevicePushToken();
+      }(),
+    ]);
+  } catch (_) {
+    // Non-fatal background startup errors are safely ignored
+  }
+}
+
+class MyApp extends StatefulWidget {
+  final String initialRoute;
+
+  const MyApp({super.key, required this.initialRoute});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FlutterNativeSplash.remove();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +171,7 @@ class MyApp extends StatelessWidget {
             darkTheme: AppTheme.darkTheme,
             themeMode: ThemeMode.light,
             defaultTransition: Transition.cupertino,
-            initialRoute: AppPages.INITIAL,
+            initialRoute: widget.initialRoute,
             getPages: AppPages.routes,
             navigatorObservers: [
               AutoScrollNavigatorObserver(),

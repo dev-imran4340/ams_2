@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../api/app_preferences.dart';
+import '../../../api/exception_handler.dart';
 import '../../../core/services/permission_service.dart';
 import '../../../core/widgets/custom_snackbar.dart';
 import '../model/schedule_model.dart';
@@ -16,6 +17,7 @@ class ScheduleController extends GetxController {
   // State Observables
   final RxBool isLoading = false.obs;
   final RxBool isLoadingHolidays = false.obs;
+  final RxString errorTitle = 'Unable to Load'.obs;
   final RxString errorMessage = ''.obs;
   final Rxn<ScheduleResponseModel> scheduleResponse = Rxn<ScheduleResponseModel>();
   final RxList<HolidayModel> holidays = <HolidayModel>[].obs;
@@ -75,11 +77,10 @@ class ScheduleController extends GetxController {
 
   /// Loads live schedule records from GET /me/schedule (or GET /employees/{id}/schedule)
   Future<void> loadSchedule({String? from, String? to}) async {
-    if (!canViewSchedule) {
-      errorMessage.value = targetEmployeeId.value != null &&
-              targetEmployeeId.value!.isNotEmpty
-          ? 'You do not have department or company permission to audit this employee’s work schedule.'
-          : 'You do not have permission to view your work schedule.';
+    final empId = targetEmployeeId.value;
+    if ((empId == null || empId.isEmpty) && !canViewSchedule) {
+      errorTitle.value = 'Access Restricted';
+      errorMessage.value = 'You do not have permission to view your work schedule.';
       return;
     }
 
@@ -89,7 +90,6 @@ class ScheduleController extends GetxController {
       if (from != null) fromDate.value = from;
       if (to != null) toDate.value = to;
 
-      final empId = targetEmployeeId.value;
       final ScheduleResponseModel? result;
 
       if (empId != null && empId.isNotEmpty) {
@@ -110,7 +110,19 @@ class ScheduleController extends GetxController {
       if (result != null) {
         scheduleResponse.value = result;
       }
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) {
+        errorTitle.value = 'Not Found';
+      } else if (e.isForbidden) {
+        errorTitle.value = 'Access Restricted';
+      } else {
+        errorTitle.value = 'Unable to Load';
+      }
+      errorMessage.value = e.message.isNotEmpty
+          ? e.message
+          : 'Failed to load schedule. Please try again.';
     } catch (e) {
+      errorTitle.value = 'Unable to Load';
       errorMessage.value = 'Failed to load schedule. Please try again.';
     } finally {
       isLoading.value = false;

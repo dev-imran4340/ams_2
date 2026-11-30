@@ -17,14 +17,16 @@ class EmployeeCardRepo {
 
   /// Fetches authenticated employee digital ID card credentials from GET /api/v1/me/card
   /// Strictly adheres to the Layer Flow: View -> Controller -> Repository -> ApiClient.
-  Future<EmployeeCardDetails?> fetchCardDetails() async {
-    if (AppPreferences.isCompanyMode) return null;
+  Future<EmployeeCardDetails?> fetchCardDetails({String? employeeId}) async {
+    if (employeeId == null && AppPreferences.isCompanyMode) return null;
     try {
       // 1. Attempt live API request
       final response = await ApiClient.request(
-        endpoint: ApiEndpoints.meCard,
+        endpoint: employeeId != null && employeeId.isNotEmpty
+            ? ApiEndpoints.employeeCard(employeeId)
+            : ApiEndpoints.meCard,
         method: HttpMethod.get,
-        tag: '$_tag -> fetchCardDetails()',
+        tag: '$_tag -> fetchCardDetails(${employeeId ?? "me"})',
         showToastOnError: false, // Non-intrusive fallback handling
       );
 
@@ -32,10 +34,18 @@ class EmployeeCardRepo {
         final Map<String, dynamic> responseMap =
             Map<String, dynamic>.from(response);
 
-        // Cache live card payload locally in AppPreferences
-        await AppPreferences.setCardData(responseMap);
+        // Cache live card payload locally only for self
+        if (employeeId == null || employeeId.isEmpty) {
+          await AppPreferences.setCardData(responseMap);
+        }
 
         return EmployeeCardDetails.fromJson(responseMap);
+      }
+    } on ApiException catch (e) {
+      if ((employeeId != null && employeeId.isNotEmpty) ||
+          e.statusCode == 403 ||
+          e.statusCode == 404) {
+        rethrow;
       }
     } catch (e, stackTrace) {
       ExceptionHandler.handle(

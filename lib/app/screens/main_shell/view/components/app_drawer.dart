@@ -59,8 +59,8 @@ class AppDrawer extends StatelessWidget {
       case 'employees':
         if (!sessionController.hasPermission('employees.view')) return null;
         return DrawerModuleCard(
-          title: 'Employees Directory',
-          subtitle: 'Department staff directory & contacts',
+          title: 'Employees',
+          subtitle: 'Department staff & contacts',
           icon: Icons.badge_outlined,
           accentTint: AppColors.primary,
           onTap: () => _navigateToRoute(Routes.EMPLOYEES, tabKey: 'employees'),

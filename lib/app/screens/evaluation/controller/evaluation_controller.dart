@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../api/app_preferences.dart';
+import '../../../api/exception_handler.dart';
 import '../../../core/services/permission_service.dart';
 import '../../../core/widgets/custom_snackbar.dart';
 import '../../../routes/app_routes.dart';
@@ -18,6 +19,10 @@ class EvaluationController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxBool isDetailsLoading = false.obs;
   final RxBool isSubmitting = false.obs;
+  final RxString targetEmployeeId = ''.obs;
+  final RxString targetEmployeeName = ''.obs;
+  final RxString errorTitle = ''.obs;
+  final RxString errorMessage = ''.obs;
 
   /// Selected inbox box: 'mine' or 'to_review'
   final RxString selectedBox =
@@ -71,6 +76,13 @@ class EvaluationController extends GetxController {
   void _handleArguments() {
     final args = Get.arguments;
     if (args is Map) {
+      if (args['employeeId'] != null) {
+        targetEmployeeId.value = args['employeeId'].toString();
+        selectedBox.value = 'to_review';
+      }
+      if (args['employeeName'] != null) {
+        targetEmployeeName.value = args['employeeName'].toString();
+      }
       if (args['box'] != null && args['box'] is String) {
         selectedBox.value = args['box'] as String;
       }
@@ -85,14 +97,33 @@ class EvaluationController extends GetxController {
 
   /// Loads reviews list for currently selected box ('mine' or 'to_review')
   Future<void> loadReviews({bool isRefresh = false}) async {
-    if (!canViewPerformance) {
+    if (targetEmployeeId.value.isEmpty && !canViewPerformance) {
       reviews.clear();
       return;
     }
     try {
       isLoading.value = true;
-      final result = await repo.fetchReviews(box: selectedBox.value);
+      errorTitle.value = '';
+      errorMessage.value = '';
+      final result = await repo.fetchReviews(
+        box: selectedBox.value,
+        employeeId: targetEmployeeId.value.isNotEmpty
+            ? targetEmployeeId.value
+            : null,
+      );
       reviews.assignAll(result);
+    } on ApiException catch (e) {
+      reviews.clear();
+      if (e.statusCode == 404) {
+        errorTitle.value = 'Not Found';
+      } else if (e.statusCode == 403 || e.isForbidden) {
+        errorTitle.value = 'Access Restricted';
+      } else {
+        errorTitle.value = 'Unable to Load';
+      }
+      errorMessage.value = e.message.isNotEmpty
+          ? e.message
+          : 'Failed to load performance reviews.';
     } finally {
       isLoading.value = false;
     }

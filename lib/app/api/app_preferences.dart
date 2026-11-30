@@ -49,6 +49,7 @@ class AppPreferences {
   static const String _keyOfflineKioskPunches = 'kiosk_offline_punches_queue';
   static const String _keySavedLoginIdentifier = 'saved_login_identifier';
   static const String _keyIsCompanyMode = 'is_company_mode';
+  static const String _keyHasSeenOnboarding = 'has_seen_onboarding';
 
   // In-memory cache for remembered credentials
   static Map<String, dynamic>? _cachedRememberedCredentials;
@@ -792,6 +793,15 @@ class AppPreferences {
   /// Saves Company/Organization Mode flag
   static Future<void> setIsCompanyMode(bool val) async {
     await _box.write(_keyIsCompanyMode, val);
+  }
+
+  /// Returns true if the user has already completed or skipped onboarding
+  static bool get hasSeenOnboarding =>
+      _box.read<bool>(_keyHasSeenOnboarding) ?? false;
+
+  /// Persists whether the user has seen the onboarding flow
+  static Future<void> setHasSeenOnboarding(bool val) async {
+    await _box.write(_keyHasSeenOnboarding, val);
   }
 
   // --- Clear / Reset ---

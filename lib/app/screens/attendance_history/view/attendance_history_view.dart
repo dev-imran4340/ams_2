@@ -165,9 +165,11 @@ class AttendanceHistoryView extends GetView<AttendanceHistoryController> {
                           return Padding(
                             padding: EdgeInsets.symmetric(vertical: 24.h),
                             child: CustomStateView.error(
-                              title: 'Access Restricted',
-                              message:
-                                  'You do not have permission to view these attendance records.',
+                              title: controller.errorTitle.value,
+                              message: controller
+                                      .accessRestrictedMessage.value.isNotEmpty
+                                  ? controller.accessRestrictedMessage.value
+                                  : 'You do not have permission to view these attendance records.',
                             ),
                           );
                         }

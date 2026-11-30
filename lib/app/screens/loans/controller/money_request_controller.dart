@@ -17,7 +17,10 @@ class MoneyRequestController extends GetxController {
   // Module & Permission State
   final RxBool isLoansModuleActive = true.obs;
   final RxBool isAccessRestricted = false.obs;
+  final RxString errorTitle = 'Access Restricted'.obs;
   final RxString accessRestrictedMessage = ''.obs;
+  final RxString targetEmployeeId = ''.obs;
+  final RxString targetEmployeeName = ''.obs;
 
   // View & Action States
   final RxBool isLoading = false.obs;
@@ -53,6 +56,15 @@ class MoneyRequestController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    final args = Get.arguments;
+    if (args is Map) {
+      if (args['employeeId'] != null) {
+        targetEmployeeId.value = args['employeeId'].toString();
+      }
+      if (args['employeeName'] != null) {
+        targetEmployeeName.value = args['employeeName'].toString();
+      }
+    }
     _checkModuleGate();
     loadLoansData();
   }
@@ -74,7 +86,7 @@ class MoneyRequestController extends GetxController {
 
   /// Verifies if 'loans_expenses' module is enabled in active subscription and money.view permission
   void _checkModuleGate() {
-    if (_isFromKiosk) {
+    if (_isFromKiosk || targetEmployeeId.value.isNotEmpty) {
       isLoansModuleActive.value = true;
       isAccessRestricted.value = false;
       accessRestrictedMessage.value = '';
@@ -85,6 +97,7 @@ class MoneyRequestController extends GetxController {
     isLoansModuleActive.value = hasModule && hasPermission;
     if (!isLoansModuleActive.value) {
       isAccessRestricted.value = true;
+      errorTitle.value = 'Access Restricted';
       accessRestrictedMessage.value = !hasModule
           ? 'The Money Requests module is not enabled for your company.'
           : 'You do not have permission to access Money Requests.';
@@ -103,6 +116,16 @@ class MoneyRequestController extends GetxController {
       isLoading.value = true;
       isAccessRestricted.value = false;
       accessRestrictedMessage.value = '';
+
+      final empId = targetEmployeeId.value.isNotEmpty
+          ? targetEmployeeId.value
+          : null;
+
+      if (empId != null) {
+        final requests = await repo.fetchMoneyRequests(employeeId: empId);
+        moneyRequests.assignAll(requests);
+        return;
+      }
 
       final isCompany = AppPreferences.isCompanyMode;
 
@@ -123,12 +146,17 @@ class MoneyRequestController extends GetxController {
       final requests = results[1] as List<MoneyRequestItemModel>;
       moneyRequests.assignAll(requests);
     } on ApiException catch (e) {
-      if (e.statusCode == 403) {
-        isAccessRestricted.value = true;
-        accessRestrictedMessage.value = e.message.isNotEmpty
-            ? e.message
-            : 'You do not have permission to access Money Requests.';
+      isAccessRestricted.value = true;
+      if (e.statusCode == 404) {
+        errorTitle.value = 'Not Found';
+      } else if (e.statusCode == 403 || e.isForbidden) {
+        errorTitle.value = 'Access Restricted';
+      } else {
+        errorTitle.value = 'Unable to Load';
       }
+      accessRestrictedMessage.value = e.message.isNotEmpty
+          ? e.message
+          : 'Failed to load money requests.';
     } catch (_) {
       // Clean fallback handled via CustomStateView
     } finally {

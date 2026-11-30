@@ -80,6 +80,19 @@ class EvaluationView extends GetView<EvaluationController> {
                                     );
                                   }
 
+                                  if (controller.errorMessage.value.isNotEmpty) {
+                                    return Center(
+                                      child: CustomStateView.error(
+                                        title: controller.errorTitle.value.isNotEmpty
+                                            ? controller.errorTitle.value
+                                            : 'Unable to Load',
+                                        message: controller.errorMessage.value,
+                                        buttonText: 'Go Back',
+                                        onRetry: () => Get.back(),
+                                      ),
+                                    );
+                                  }
+
                                   final reviews = controller.reviews;
                                   if (reviews.isEmpty) {
                                     final isMine =

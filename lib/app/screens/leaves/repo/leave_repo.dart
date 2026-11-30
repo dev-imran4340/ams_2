@@ -245,10 +245,9 @@ class LeaveRepo {
           Map<String, dynamic>.from(response['data'] as Map),
         );
       }
+    } on ApiException {
+      rethrow;
     } catch (e, stackTrace) {
-      if (e is ApiException && (e.statusCode == 403 || e.errorCode == 'forbidden')) {
-        rethrow;
-      }
       ExceptionHandler.handle(
         ApiException(message: 'Failed to fetch employee leave audit: $e'),
         tag:

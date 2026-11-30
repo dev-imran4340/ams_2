@@ -1,0 +1,22 @@
+flutter_native_splash:
+  # Android (<12) & iOS settings (AppColors.liteSecondary #B4E3E4 + HD dark logo)
+  color: "#B4E3E4"
+  image: assets/images/ams_logo.png
+  color_dark: "#B4E3E4"
+  image_dark: assets/images/ams_logo.png
+
+  # Android 12+ (API 31 - 35+) settings
+  # Omitting icon_background_color gives the larger 288dp icon zone; 2304x2304 keeps it HD.
+  android_12:
+    color: "#B4E3E4"
+    image: assets/images/ams_logo.png
+    color_dark: "#B4E3E4"
+    image_dark: assets/images/ams_logo.png
+
+  android: true
+  ios: true
+  web: false
+
+  android_gravity: center
+  ios_content_mode: scaleAspectFit
+  fullscreen: false

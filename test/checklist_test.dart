@@ -15,7 +15,7 @@ class MockChecklistRepo extends ChecklistRepo {
   MockChecklistRepo({this.mockResponse, this.shouldThrow = false});
 
   @override
-  Future<List<ChecklistModel>?> fetchChecklists() async {
+  Future<List<ChecklistModel>?> fetchChecklists({String? employeeId}) async {
     if (shouldThrow) {
       return null;
     }

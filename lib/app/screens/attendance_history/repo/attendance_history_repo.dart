@@ -33,6 +33,8 @@ class AttendanceHistoryRepo {
           Map<String, dynamic>.from(response),
         );
       }
+    } on ApiException {
+      rethrow;
     } catch (e, stackTrace) {
       if (e is ApiException && e.isForbidden) {
         rethrow;
@@ -90,6 +92,8 @@ class AttendanceHistoryRepo {
           Map<String, dynamic>.from(response),
         );
       }
+    } on ApiException {
+      rethrow;
     } catch (e, stackTrace) {
       ExceptionHandler.handle(
         ApiException(message: 'Failed to fetch employee attendance: $e'),

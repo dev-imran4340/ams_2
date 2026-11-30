@@ -5,6 +5,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../api/app_preferences.dart';
+import '../../../api/exception_handler.dart';
 import '../../../core/services/permission_service.dart';
 import '../../../core/widgets/custom_snackbar.dart';
 import '../model/employee_card_model.dart';
@@ -22,6 +23,10 @@ class EmployeeCardController extends GetxController
   final RxBool isPdfLoading = false.obs;
   final Rxn<EmployeeCardDetails> cardData = Rxn<EmployeeCardDetails>();
   final RxString pdfPath = ''.obs;
+  final RxString targetEmployeeId = ''.obs;
+  final RxString targetEmployeeName = ''.obs;
+  final RxString errorTitle = ''.obs;
+  final RxString errorMessage = ''.obs;
 
   bool get canPrintCard =>
       AppPreferences.hasPermission(AppPermissions.employeesCardsPrint);
@@ -46,18 +51,43 @@ class EmployeeCardController extends GetxController
       ),
     );
 
+    final args = Get.arguments;
+    if (args is Map) {
+      if (args['employeeId'] != null) {
+        targetEmployeeId.value = args['employeeId'].toString();
+      }
+      if (args['employeeName'] != null) {
+        targetEmployeeName.value = args['employeeName'].toString();
+      }
+    }
+
     loadCardData();
   }
 
   /// Loads official digital ID card credentials from repository
   Future<void> loadCardData() async {
-    if (AppPreferences.isCompanyMode) return;
+    if (targetEmployeeId.value.isEmpty && AppPreferences.isCompanyMode) return;
     try {
       isLoading.value = true;
-      final result = await repo.fetchCardDetails();
-      if (result != null) {
-        cardData.value = result;
+      errorTitle.value = '';
+      errorMessage.value = '';
+      final empId = targetEmployeeId.value.isNotEmpty
+          ? targetEmployeeId.value
+          : null;
+      final result = await repo.fetchCardDetails(employeeId: empId);
+      cardData.value = result;
+    } on ApiException catch (e) {
+      cardData.value = null;
+      if (e.statusCode == 404) {
+        errorTitle.value = 'Not Found';
+      } else if (e.statusCode == 403 || e.isForbidden) {
+        errorTitle.value = 'Access Restricted';
+      } else {
+        errorTitle.value = 'Unable to Load';
       }
+      errorMessage.value = e.message.isNotEmpty
+          ? e.message
+          : 'Could not load digital ID card.';
     } finally {
       isLoading.value = false;
     }

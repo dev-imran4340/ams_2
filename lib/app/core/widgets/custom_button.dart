@@ -104,10 +104,7 @@ class CustomButton extends StatelessWidget {
         ? buttonContent
         : _AdaptiveWidthBox(child: buttonContent);
 
-    return Opacity(
-      opacity: isDisabled ? 0.6 : 1.0,
-      child: buttonWidget,
-    );
+    return Opacity(opacity: isDisabled ? 0.6 : 1.0, child: buttonWidget);
   }
 
   Widget _buildChild(Color color) {
@@ -123,7 +120,7 @@ class CustomButton extends StatelessWidget {
 
     final effectiveStyle =
         textStyle ??
-        AppTextStyles.text16.copyWith(
+        AppTextStyles.text14.copyWith(
           fontWeight: FontWeight.w600,
           color: color,
           fontSize: fontSize,
@@ -171,8 +168,9 @@ class _RenderAdaptiveWidthBox extends RenderProxyBox {
       size = constraints.smallest;
       return;
     }
-    final targetWidth =
-        constraints.hasBoundedWidth ? constraints.maxWidth : null;
+    final targetWidth = constraints.hasBoundedWidth
+        ? constraints.maxWidth
+        : null;
     final childConstraints = constraints.copyWith(
       minWidth: targetWidth ?? 0.0,
       maxWidth: targetWidth ?? constraints.maxWidth,

@@ -276,10 +276,11 @@ class ExceptionHandler {
       // In Kiosk Mode without a personal user token: do not redirect to /login on 401.
     } else if ((statusCode == 401 && errorCode != 'invalid_credentials') ||
         (statusCode == 403 && errorCode == 'account_unavailable')) {
-      AppPreferences.clearAuth();
-      if (Get.currentRoute.isNotEmpty &&
-          Get.currentRoute != Routes.LOGIN &&
-          Get.currentRoute != Routes.SPLASH) {
+      if (AppPreferences.isLoggedIn ||
+          (AppPreferences.token != null && AppPreferences.token!.isNotEmpty)) {
+        AppPreferences.clearAuth();
+      }
+      if (Get.currentRoute.isNotEmpty && Get.currentRoute != Routes.LOGIN) {
         Get.offAllNamed(Routes.LOGIN);
       }
     }

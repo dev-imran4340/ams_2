@@ -80,8 +80,8 @@ class PayrollView extends GetView<PayrollController> {
                         return Center(
                           child: Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20.w),
-                            child: CustomStateView.empty(
-                              title: 'Access Restricted',
+                            child: CustomStateView.error(
+                              title: controller.errorTitle.value,
                               message:
                                   controller
                                       .accessRestrictedMessage
@@ -89,8 +89,8 @@ class PayrollView extends GetView<PayrollController> {
                                       .isNotEmpty
                                   ? controller.accessRestrictedMessage.value
                                   : 'You do not have permission to access Payroll & Payslips.',
-                              buttonText: 'Back to Home',
-                              onAction: () => Get.back(),
+                              buttonText: 'Go Back',
+                              onRetry: () => Get.back(),
                             ),
                           ),
                         );

@@ -12,12 +12,14 @@ import '../model/checklist_model.dart';
 class ChecklistRepo {
   static const String _originTag = 'ChecklistRepo / ChecklistsScreen';
 
-  /// Fetches authenticated employee's onboarding and offboarding checklists via GET /me/checklists
-  Future<List<ChecklistModel>?> fetchChecklists() async {
-    final methodTag = '$_originTag -> fetchChecklists()';
+  /// Fetches employee's onboarding and offboarding checklists via GET /me/checklists or /employees/{id}/checklists
+  Future<List<ChecklistModel>?> fetchChecklists({String? employeeId}) async {
+    final methodTag = '$_originTag -> fetchChecklists(${employeeId ?? "me"})';
     try {
       final response = await ApiClient.request(
-        endpoint: ApiEndpoints.meChecklists,
+        endpoint: employeeId != null && employeeId.isNotEmpty
+            ? ApiEndpoints.employeeChecklists(employeeId)
+            : ApiEndpoints.meChecklists,
         method: HttpMethod.get,
         tag: methodTag,
         showToastOnError: false,
@@ -33,6 +35,13 @@ class ChecklistRepo {
         }
       }
       return [];
+    } on ApiException catch (e) {
+      if ((employeeId != null && employeeId.isNotEmpty) ||
+          e.statusCode == 403 ||
+          e.statusCode == 404) {
+        rethrow;
+      }
+      return null;
     } catch (e, stackTrace) {
       ExceptionHandler.handle(
         ApiException(message: 'Failed to fetch checklists: $e'),

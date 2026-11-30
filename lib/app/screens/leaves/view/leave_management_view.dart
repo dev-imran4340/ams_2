@@ -30,7 +30,7 @@ class LeaveManagementView extends GetView<LeaveController> {
         body: Stack(
           children: [
             // 1. Signature Curved Ambient Gradient Background Container
-            EmployeeAmbientHeader(height: 230.h),
+            EmployeeAmbientHeader(height: 240.h),
 
             // 2. Overlapping Foreground Content
             SafeArea(
@@ -40,12 +40,21 @@ class LeaveManagementView extends GetView<LeaveController> {
                   Padding(
                     padding: EdgeInsets.fromLTRB(12.w, 8.h, 12.w, 0),
                     child: Obx(() {
-                      final hasLeaveModule = controller.isLeaveModuleActive.value;
+                      final hasLeaveModule =
+                          controller.isLeaveModuleActive.value;
+                      final isOther =
+                          controller.targetEmployeeId.value.isNotEmpty;
+                      final empName = controller.targetEmployeeName.value;
 
                       return CustomScreenHeader(
                         title: 'Leave Management',
-                        subtitle: 'Annual quota, balances & absence requests',
-                        actions: (hasLeaveModule && !controller.isAccessRestricted.value)
+                        subtitle: isOther && empName.isNotEmpty
+                            ? '$empName • Annual quota & absence requests'
+                            : 'Annual quota, balances & absence requests',
+                        actions:
+                            (!isOther &&
+                                hasLeaveModule &&
+                                !controller.isAccessRestricted.value)
                             ? [
                                 CustomScreenHeader.actionButton(
                                   icon: Icons.add_rounded,
@@ -71,25 +80,28 @@ class LeaveManagementView extends GetView<LeaveController> {
                             padding: EdgeInsets.symmetric(horizontal: 20.w),
                             child: CustomStateView.empty(
                               title: 'Leave Module Disabled',
-                              message:
-                                  'Leave management is not included in your company subscription plan.',
+                              message: 'Leave management is not included in your company subscription plan.',
                             ),
                           ),
                         );
                       }
 
-                      // Gate 2: If server returned 403 Forbidden for this user
+                      // Gate 2: If server returned 403 / 404 / error for this user
                       if (controller.isAccessRestricted.value) {
                         return Center(
                           child: Padding(
                             padding: EdgeInsets.symmetric(horizontal: 20.w),
-                            child: CustomStateView.empty(
-                              title: 'Access Restricted',
-                              message: controller.accessRestrictedMessage.value.isNotEmpty
+                            child: CustomStateView.error(
+                              title: controller.errorTitle.value,
+                              message:
+                                  controller
+                                      .accessRestrictedMessage
+                                      .value
+                                      .isNotEmpty
                                   ? controller.accessRestrictedMessage.value
                                   : 'You do not have permission to access Leave Management.',
-                              buttonText: 'Back to Home',
-                              onAction: () => Get.back(),
+                              buttonText: 'Go Back',
+                              onRetry: () => Get.back(),
                             ),
                           ),
                         );
@@ -139,12 +151,12 @@ class LeaveManagementView extends GetView<LeaveController> {
                                             AppSpaces.hSpace8,
                                             Text(
                                               'LEAVE BALANCES',
-                                              style:
-                                                  AppTextStyles.text12.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.textColor,
-                                                letterSpacing: 1.1,
-                                              ),
+                                              style: AppTextStyles.text12
+                                                  .copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                    color: AppColors.textColor,
+                                                    letterSpacing: 1.1,
+                                                  ),
                                             ),
                                           ],
                                         ),
@@ -164,7 +176,7 @@ class LeaveManagementView extends GetView<LeaveController> {
                               ),
                             ),
 
-                            SliverToBoxAdapter(child: AppSpaces.vSpace16),
+                            SliverToBoxAdapter(child: AppSpaces.vSpace30),
 
                             // Section 2: My Applications Heading & Filter Pills
                             SliverToBoxAdapter(
@@ -191,12 +203,12 @@ class LeaveManagementView extends GetView<LeaveController> {
                                             AppSpaces.hSpace8,
                                             Text(
                                               'MY APPLICATIONS',
-                                              style:
-                                                  AppTextStyles.text12.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                                color: AppColors.textColor,
-                                                letterSpacing: 1.1,
-                                              ),
+                                              style: AppTextStyles.text12
+                                                  .copyWith(
+                                                    fontWeight: FontWeight.bold,
+                                                    color: AppColors.textColor,
+                                                    letterSpacing: 1.1,
+                                                  ),
                                             ),
                                           ],
                                         ),
@@ -222,15 +234,17 @@ class LeaveManagementView extends GetView<LeaveController> {
                             if (controller.filteredLeaveRequests.isEmpty)
                               SliverToBoxAdapter(
                                 child: Padding(
-                                  padding:
-                                      EdgeInsets.symmetric(horizontal: 16.w, vertical: 24.h),
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 16.w,
+                                    vertical: 24.h,
+                                  ),
                                   child: CustomStateView.empty(
                                     title: 'No Leave Applications',
                                     message:
                                         'No leave records found matching the "${controller.selectedLeaveFilter.value}" status.',
                                     buttonText: 'Apply for Leave',
-                                    onAction: () => controller
-                                        .openApplyLeaveModal(context),
+                                    onAction: () =>
+                                        controller.openApplyLeaveModal(context),
                                   ),
                                 ),
                               )
@@ -249,11 +263,14 @@ class LeaveManagementView extends GetView<LeaveController> {
                                           .filteredLeaveRequests[index];
                                       return LeaveRequestTile(
                                         item: item,
-                                        onTap: () => _showLeaveDetailsSheet(context, item),
+                                        onTap: () => _showLeaveDetailsSheet(
+                                          context,
+                                          item,
+                                        ),
                                       );
                                     },
-                                    childCount: controller
-                                        .filteredLeaveRequests.length,
+                                    childCount:
+                                        controller.filteredLeaveRequests.length,
                                   ),
                                 ),
                               ),
@@ -268,7 +285,8 @@ class LeaveManagementView extends GetView<LeaveController> {
 
             // 3. Screen-Level Cancelling Indicator Overlay
             Obx(() {
-              if (!controller.isCancelling.value) return const SizedBox.shrink();
+              if (!controller.isCancelling.value)
+                return const SizedBox.shrink();
 
               return Positioned.fill(
                 child: Container(
@@ -276,12 +294,16 @@ class LeaveManagementView extends GetView<LeaveController> {
                   child: Center(
                     child: Container(
                       padding: EdgeInsets.symmetric(
-                          horizontal: 24.w, vertical: 16.h),
+                        horizontal: 24.w,
+                        vertical: 16.h,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.cardBackground,
                         borderRadius: BorderRadius.circular(16.r),
                         border: Border.all(
-                            color: AppColors.borderColor, width: 1.w),
+                          color: AppColors.borderColor,
+                          width: 1.w,
+                        ),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.15),
@@ -321,7 +343,8 @@ class LeaveManagementView extends GetView<LeaveController> {
 
         // Prominent Floating Action Bar at the Bottom
         bottomNavigationBar: Obx(() {
-          if (!controller.isLeaveModuleActive.value || controller.isAccessRestricted.value) {
+          if (!controller.isLeaveModuleActive.value ||
+              controller.isAccessRestricted.value) {
             return const SizedBox.shrink();
           }
 
@@ -399,11 +422,10 @@ class LeaveManagementView extends GetView<LeaveController> {
                   child: Text(
                     f['label']!,
                     style: AppTextStyles.text10.copyWith(
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected
-                          ? AppColors.white
-                          : AppColors.textColor,
+                      fontWeight: isSelected
+                          ? FontWeight.bold
+                          : FontWeight.w500,
+                      color: isSelected ? AppColors.white : AppColors.textColor,
                     ),
                   ),
                 ),
@@ -416,7 +438,10 @@ class LeaveManagementView extends GetView<LeaveController> {
   }
 
   /// Displays detailed modal bottom sheet for a leave request
-  void _showLeaveDetailsSheet(BuildContext context, LeaveRequestItemModel item) {
+  void _showLeaveDetailsSheet(
+    BuildContext context,
+    LeaveRequestItemModel item,
+  ) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -428,7 +453,9 @@ class LeaveManagementView extends GetView<LeaveController> {
           decoration: BoxDecoration(
             color: AppColors.cardBackground,
             borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
-            border: Border(bottom: BorderSide(color: AppColors.secondary, width: 3.w)),
+            border: Border(
+              bottom: BorderSide(color: AppColors.secondary, width: 3.w),
+            ),
           ),
           child: SafeArea(
             child: Column(
@@ -473,14 +500,18 @@ class LeaveManagementView extends GetView<LeaveController> {
                       ],
                     ),
                     Container(
-                      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 4.h),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10.w,
+                        vertical: 4.h,
+                      ),
                       decoration: BoxDecoration(
-                        color: (item.isApproved
-                                ? AppColors.success
-                                : item.isPending
+                        color:
+                            (item.isApproved
+                                    ? AppColors.success
+                                    : item.isPending
                                     ? AppColors.warning
                                     : AppColors.error)
-                            .withValues(alpha: 0.12),
+                                .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12.r),
                       ),
                       child: Text(
@@ -490,8 +521,8 @@ class LeaveManagementView extends GetView<LeaveController> {
                           color: item.isApproved
                               ? AppColors.success
                               : item.isPending
-                                  ? AppColors.warning
-                                  : AppColors.error,
+                              ? AppColors.warning
+                              : AppColors.error,
                         ),
                       ),
                     ),
@@ -501,11 +532,17 @@ class LeaveManagementView extends GetView<LeaveController> {
 
                 // Date and duration cards
                 Container(
-                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 14.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 12.w,
+                    vertical: 14.h,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.cardBackground,
                     borderRadius: BorderRadius.circular(15.r),
-                    border: Border.all(color: AppColors.borderColor, width: 0.8.w),
+                    border: Border.all(
+                      color: AppColors.borderColor,
+                      width: 0.8.w,
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -533,7 +570,10 @@ class LeaveManagementView extends GetView<LeaveController> {
                         ),
                       ),
                       Container(
-                        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 10.w,
+                          vertical: 6.h,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(10.r),
@@ -563,11 +603,17 @@ class LeaveManagementView extends GetView<LeaveController> {
                 AppSpaces.vSpace4,
                 Container(
                   width: double.infinity,
-                  padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 12.w,
+                    vertical: 10.h,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.cardBackground,
                     borderRadius: BorderRadius.circular(12.r),
-                    border: Border.all(color: AppColors.borderColor, width: 0.8.w),
+                    border: Border.all(
+                      color: AppColors.borderColor,
+                      width: 0.8.w,
+                    ),
                   ),
                   child: Text(
                     item.reason,
@@ -592,7 +638,9 @@ class LeaveManagementView extends GetView<LeaveController> {
                           : () {
                               Navigator.pop(ctx);
                               controller.cancelLeave(
-                                  item.id, 'Withdrawn by employee');
+                                item.id,
+                                'Withdrawn by employee',
+                              );
                             },
                       height: 44.h,
                       borderRadius: 12.r,

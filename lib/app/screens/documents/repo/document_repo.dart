@@ -11,19 +11,29 @@ import '../model/document_model.dart';
 class DocumentRepo {
   final String _originTag = 'DocumentRepo / DocumentsScreen';
 
-  /// GET /me/documents
+  /// GET /me/documents or /employees/{id}/documents
   /// Fetches employee's central document repository: files, expiring, policiesToAccept, letters, letterRequests, requestableLetters
-  Future<MeDocumentsModel> fetchMeDocuments() async {
-    final methodTag = '$_originTag -> fetchMeDocuments()';
+  Future<MeDocumentsModel> fetchMeDocuments({String? employeeId}) async {
+    final methodTag = '$_originTag -> fetchMeDocuments(${employeeId ?? "me"})';
     try {
       final response = await ApiClient.request(
         method: HttpMethod.get,
-        endpoint: ApiEndpoints.meDocuments,
+        endpoint: employeeId != null && employeeId.isNotEmpty
+            ? ApiEndpoints.employeeDocuments(employeeId)
+            : ApiEndpoints.meDocuments,
         tag: methodTag,
+        showToastOnError: false,
       );
 
       if (response != null && response['data'] is Map<String, dynamic>) {
         return MeDocumentsModel.fromJson(response['data'] as Map<String, dynamic>);
+      }
+      return const MeDocumentsModel();
+    } on ApiException catch (e) {
+      if ((employeeId != null && employeeId.isNotEmpty) ||
+          e.statusCode == 403 ||
+          e.statusCode == 404) {
+        rethrow;
       }
       return const MeDocumentsModel();
     } catch (e, stackTrace) {
@@ -266,22 +276,29 @@ class DocumentRepo {
     }
   }
 
-  /// Downloads company document file (GET /company-documents/{id}/versions/{version}/file)
+  /// Downloads company document file.
+  /// Tries authenticated API endpoint (/company-documents/{id}/versions/{version}/file) first,
+  /// then falls back to library URL (https://ams-hrpayroll.com/documents/library/{id}/versions/{versionId}).
   Future<File?> downloadCompanyPolicyFile(
     String id,
     int version, {
+    String? versionId,
     required String fileName,
   }) async {
-    final methodTag = '$_originTag -> downloadCompanyPolicyFile($id, $version)';
+    final resolvedVersionId =
+        (versionId != null && versionId.trim().isNotEmpty)
+            ? versionId.trim()
+            : version.toString();
+    final methodTag =
+        '$_originTag -> downloadCompanyPolicyFile($id, $version, $resolvedVersionId)';
     try {
       String cleanBase = ApiEndpoints.baseUrl;
       if (cleanBase.endsWith('/')) {
         cleanBase = cleanBase.substring(0, cleanBase.length - 1);
       }
-      final url = Uri.parse('$cleanBase${ApiEndpoints.companyDocumentVersionFile(id, version)}');
 
       final headers = <String, String>{
-        'Accept': '*/*',
+        'Accept': 'application/pdf, */*',
         'X-App-Version': '2.0.0',
       };
       final token = AppPreferences.token;
@@ -289,27 +306,52 @@ class DocumentRepo {
         headers['Authorization'] = 'Bearer $token';
       }
 
-      final response = await http.get(url, headers: headers).timeout(
-        const Duration(seconds: 30),
-      );
+      final candidateUrls = <Uri>[
+        Uri.parse('$cleanBase${ApiEndpoints.companyDocumentVersionFile(id, version)}'),
+        if (resolvedVersionId != version.toString())
+          Uri.parse('$cleanBase/company-documents/$id/versions/$resolvedVersionId/file'),
+        Uri.parse(ApiEndpoints.companyDocumentLibraryFile(id, resolvedVersionId)),
+      ];
 
-      if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-        final dir = await getApplicationDocumentsDirectory();
-        final sanitized = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-        final file = File('${dir.path}/$sanitized');
-        await file.writeAsBytes(response.bodyBytes, flush: true);
-        return file;
-      } else {
-        throw ApiException(
-          message: 'Failed to download policy file (HTTP ${response.statusCode})',
-          statusCode: response.statusCode,
-        );
+      for (final url in candidateUrls) {
+        try {
+          final response = await http.get(url, headers: headers).timeout(
+            const Duration(seconds: 30),
+          );
+          final contentType =
+              response.headers['content-type']?.toLowerCase() ?? '';
+          final isHtml = contentType.contains('text/html');
+
+          if (response.statusCode == 200 &&
+              response.bodyBytes.isNotEmpty &&
+              !isHtml) {
+            final dir = await getApplicationDocumentsDirectory();
+            var sanitized =
+                fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+            if (!sanitized.contains('.')) {
+              if (contentType.contains('png')) {
+                sanitized = '$sanitized.png';
+              } else if (contentType.contains('jpeg') ||
+                  contentType.contains('jpg')) {
+                sanitized = '$sanitized.jpg';
+              } else {
+                sanitized = '$sanitized.pdf';
+              }
+            }
+            final file = File('${dir.path}/$sanitized');
+            await file.writeAsBytes(response.bodyBytes, flush: true);
+            return file;
+          }
+        } catch (_) {
+          // Try next candidate URL
+        }
       }
+      return null;
     } catch (e, stackTrace) {
       ExceptionHandler.handle(
         ApiException(message: 'Policy file download error: $e'),
         tag: '$methodTag [${stackTrace.toString().split('\n').first}]',
-        showToast: true,
+        showToast: false,
       );
       return null;
     }

@@ -198,48 +198,67 @@ class _ApplyMoneyRequestBottomSheetState
                         ),
                       ),
                       AppSpaces.vSpace8,
-                      Wrap(
-                        spacing: 8.w,
-                        runSpacing: 8.h,
-                        children: types.map((type) {
-                          final isSelected = selectedType?.id == type.id;
-                          return ChoiceChip(
-                            label: Text(
-                              type.name,
-                              style: AppTextStyles.text12.copyWith(
-                                color: isSelected
-                                    ? Colors.white
-                                    : AppColors.textColor,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
+                      SizedBox(
+                        height: 36.h,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          itemCount: types.length,
+                          separatorBuilder: (_, _) => AppSpaces.hSpace8,
+                          itemBuilder: (_, index) {
+                            final type = types[index];
+                            final isSelected = selectedType?.id == type.id;
+                            return InkWell(
+                              onTap: () {
+                                widget.controller.selectedFormType.value = type;
+                                setState(() {});
+                              },
+                              borderRadius: BorderRadius.circular(18.r),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 12.w,
+                                  vertical: 6.h,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.cardBackground,
+                                  borderRadius: BorderRadius.circular(18.r),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : AppColors.borderColor,
+                                    width: 1.w,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      type.icon,
+                                      size: 14.sp,
+                                      color: isSelected
+                                          ? AppColors.white
+                                          : AppColors.subTextColor,
+                                    ),
+                                    AppSpaces.hSpace6,
+                                    Text(
+                                      type.name,
+                                      style: AppTextStyles.text12.copyWith(
+                                        color: isSelected
+                                            ? AppColors.white
+                                            : AppColors.textColor,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            avatar: Icon(
-                              type.icon,
-                              size: 16.sp,
-                              color: isSelected
-                                  ? Colors.white
-                                  : AppColors.subTextColor,
-                            ),
-                            selected: isSelected,
-                            selectedColor: AppColors.primary,
-                            backgroundColor: AppColors.cardBackground,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20.r),
-                              side: BorderSide(
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : AppColors.borderColor,
-                                width: 1.w,
-                              ),
-                            ),
-                            onSelected: (_) {
-                              widget.controller.selectedFormType.value = type;
-                              setState(() {});
-                            },
-                          );
-                        }).toList(),
+                            );
+                          },
+                        ),
                       ),
 
                       if (selectedType != null) ...[

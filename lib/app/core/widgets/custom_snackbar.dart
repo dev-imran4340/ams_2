@@ -16,11 +16,12 @@ class CustomSnackbar {
     required IconData icon,
     Duration duration = const Duration(seconds: 2),
   }) {
-    try {
-      if (Get.isSnackbarOpen) {
-        Get.closeAllSnackbars();
-      }
+    if (Get.overlayContext == null) {
+      _fallbackToast(message, backgroundColor);
+      return;
+    }
 
+    try {
       Get.rawSnackbar(
         titleText: Text(
           title,

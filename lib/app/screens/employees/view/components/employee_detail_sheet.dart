@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 
-
 import '../../controller/department_employees_controller.dart';
 import '../../model/department_employee_model.dart';
 
@@ -27,12 +26,10 @@ class EmployeeDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-       final heroParts = [
-                          if (employee.designation.trim().isNotEmpty)
-                            employee.designation.trim(),
-                          if (employee.employeeCode.trim().isNotEmpty)
-                            employee.employeeCode.trim(),
-                        ];
+    final heroParts = [
+      if (employee.designation.trim().isNotEmpty) employee.designation.trim(),
+      if (employee.employeeCode.trim().isNotEmpty) employee.employeeCode.trim(),
+    ];
     return Container(
       padding: EdgeInsets.fromLTRB(16.w, 12.h, 16.w, 24.h),
       decoration: BoxDecoration(
@@ -77,7 +74,9 @@ class EmployeeDetailSheet extends StatelessWidget {
                     ),
                     child: Center(
                       child: Text(
-                        employee.name.isNotEmpty ? employee.name[0].toUpperCase() : 'E',
+                        employee.name.isNotEmpty
+                            ? employee.name[0].toUpperCase()
+                            : 'E',
                         style: AppTextStyles.text20.copyWith(
                           color: AppColors.primary,
                           fontWeight: FontWeight.bold,
@@ -105,12 +104,16 @@ class EmployeeDetailSheet extends StatelessWidget {
                             ),
                             AppSpaces.hSpace8,
                             Container(
-                              padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 2.h),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 7.w,
+                                vertical: 2.h,
+                              ),
                               decoration: BoxDecoration(
-                                color: (employee.status == 'Active'
-                                        ? AppColors.success
-                                        : AppColors.warning)
-                                    .withValues(alpha: 0.12),
+                                color:
+                                    (employee.status == 'Active'
+                                            ? AppColors.success
+                                            : AppColors.warning)
+                                        .withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(6.r),
                               ),
                               child: Text(
@@ -125,7 +128,7 @@ class EmployeeDetailSheet extends StatelessWidget {
                             ),
                           ],
                         ),
-                     
+
                         if (heroParts.isNotEmpty) ...[
                           AppSpaces.vSpace2,
                           Text(
@@ -150,18 +153,37 @@ class EmployeeDetailSheet extends StatelessWidget {
                 builder: (context) {
                   final employmentRows = <Widget>[];
                   if (employee.department.trim().isNotEmpty) {
-                    employmentRows.add(_buildInfoRow(
-                        Icons.business_rounded, 'Department', employee.department));
+                    employmentRows.add(
+                      _buildInfoRow(
+                        Icons.business_rounded,
+                        'Department',
+                        employee.department,
+                      ),
+                    );
                   }
                   if (employee.email.trim().isNotEmpty) {
-                    if (employmentRows.isNotEmpty) employmentRows.add(AppSpaces.vSpace6);
-                    employmentRows.add(_buildInfoRow(
-                        Icons.alternate_email_rounded, 'Official Email', employee.email));
+                    if (employmentRows.isNotEmpty) {
+                      employmentRows.add(AppSpaces.vSpace6);
+                    }
+                    employmentRows.add(
+                      _buildInfoRow(
+                        Icons.alternate_email_rounded,
+                        'Official Email',
+                        employee.email,
+                      ),
+                    );
                   }
                   if (employee.joiningDate.trim().isNotEmpty) {
-                    if (employmentRows.isNotEmpty) employmentRows.add(AppSpaces.vSpace6);
-                    employmentRows.add(_buildInfoRow(
-                        Icons.event_available_rounded, 'Joining Date', employee.joiningDate));
+                    if (employmentRows.isNotEmpty) {
+                      employmentRows.add(AppSpaces.vSpace6);
+                    }
+                    employmentRows.add(
+                      _buildInfoRow(
+                        Icons.event_available_rounded,
+                        'Joining Date',
+                        employee.joiningDate,
+                      ),
+                    );
                   }
 
                   if (employmentRows.isEmpty) return const SizedBox.shrink();
@@ -184,38 +206,52 @@ class EmployeeDetailSheet extends StatelessWidget {
                     final sensitiveRows = <Widget>[];
                     if (employee.personalPhone != null &&
                         employee.personalPhone!.trim().isNotEmpty) {
-                      sensitiveRows.add(_buildInfoRow(
-                        Icons.phone_iphone_rounded,
-                        'Personal Phone',
-                        employee.personalPhone!,
-                      ));
+                      sensitiveRows.add(
+                        _buildInfoRow(
+                          Icons.phone_iphone_rounded,
+                          'Personal Phone',
+                          employee.personalPhone!,
+                        ),
+                      );
                     }
                     if (employee.residentialAddress != null &&
                         employee.residentialAddress!.trim().isNotEmpty) {
-                      if (sensitiveRows.isNotEmpty) sensitiveRows.add(AppSpaces.vSpace6);
-                      sensitiveRows.add(_buildInfoRow(
-                        Icons.home_rounded,
-                        'Residential Address',
-                        employee.residentialAddress!,
-                      ));
+                      if (sensitiveRows.isNotEmpty) {
+                        sensitiveRows.add(AppSpaces.vSpace6);
+                      }
+                      sensitiveRows.add(
+                        _buildInfoRow(
+                          Icons.home_rounded,
+                          'Residential Address',
+                          employee.residentialAddress!,
+                        ),
+                      );
                     }
                     if (employee.emergencyContact != null &&
                         employee.emergencyContact!.trim().isNotEmpty) {
-                      if (sensitiveRows.isNotEmpty) sensitiveRows.add(AppSpaces.vSpace6);
-                      sensitiveRows.add(_buildInfoRow(
-                        Icons.contact_phone_rounded,
-                        'Emergency Contact',
-                        employee.emergencyContact!,
-                      ));
+                      if (sensitiveRows.isNotEmpty) {
+                        sensitiveRows.add(AppSpaces.vSpace6);
+                      }
+                      sensitiveRows.add(
+                        _buildInfoRow(
+                          Icons.contact_phone_rounded,
+                          'Emergency Contact',
+                          employee.emergencyContact!,
+                        ),
+                      );
                     }
                     if (employee.passportOrCnicExpiry != null &&
                         employee.passportOrCnicExpiry!.trim().isNotEmpty) {
-                      if (sensitiveRows.isNotEmpty) sensitiveRows.add(AppSpaces.vSpace6);
-                      sensitiveRows.add(_buildInfoRow(
-                        Icons.badge_rounded,
-                        'Passport / CNIC Expiry',
-                        employee.passportOrCnicExpiry!,
-                      ));
+                      if (sensitiveRows.isNotEmpty) {
+                        sensitiveRows.add(AppSpaces.vSpace6);
+                      }
+                      sensitiveRows.add(
+                        _buildInfoRow(
+                          Icons.badge_rounded,
+                          'Passport / CNIC Expiry',
+                          employee.passportOrCnicExpiry!,
+                        ),
+                      );
                     }
 
                     if (sensitiveRows.isEmpty) return const SizedBox.shrink();
@@ -237,8 +273,11 @@ class EmployeeDetailSheet extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                Icon(Icons.shield_rounded,
-                                    size: 16.sp, color: AppColors.secondary),
+                                Icon(
+                                  Icons.shield_rounded,
+                                  size: 16.sp,
+                                  color: AppColors.secondary,
+                                ),
                                 AppSpaces.hSpace6,
                                 Text(
                                   'CONFIDENTIAL / SENSITIVE DATA',
@@ -263,15 +302,16 @@ class EmployeeDetailSheet extends StatelessWidget {
               // 4. Managerial Audit Actions (Attendance, Leave, Schedule)
               Builder(
                 builder: (context) {
-                  final bool canAuditAttendance =
-                      controller.canAuditAttendanceFor(employee);
-                  final bool canAuditLeave =
-                      controller.canAuditLeaveFor(employee);
-                  final bool canViewSchedule =
-                      controller.canViewScheduleFor(employee);
-                  final bool hasManagerActions = canAuditAttendance ||
-                      canAuditLeave ||
-                      canViewSchedule;
+                  final bool canAuditAttendance = controller
+                      .canAuditAttendanceFor(employee);
+                  final bool canAuditLeave = controller.canAuditLeaveFor(
+                    employee,
+                  );
+                  final bool canViewSchedule = controller.canViewScheduleFor(
+                    employee,
+                  );
+                  final bool hasManagerActions =
+                      canAuditAttendance || canAuditLeave || canViewSchedule;
 
                   if (!hasManagerActions) return const SizedBox.shrink();
 
@@ -338,6 +378,7 @@ class EmployeeDetailSheet extends StatelessWidget {
               AppSpaces.vSpace14,
               CustomButton(
                 text: 'View Detailed Profile & Records',
+                fontSize: 14.sp,
                 isOutlined: true,
                 height: 44.h,
                 width: double.infinity,
@@ -411,7 +452,10 @@ class EmployeeDetailSheet extends StatelessWidget {
               child: InkWell(
                 onTap: onTap,
                 child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 10.h, horizontal: 6.w),
+                  padding: EdgeInsets.symmetric(
+                    vertical: 10.h,
+                    horizontal: 6.w,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -459,9 +503,7 @@ class EmployeeDetailSheet extends StatelessWidget {
           width: 120.w,
           child: Text(
             label,
-            style: AppTextStyles.text12.copyWith(
-              color: AppColors.subTextColor,
-            ),
+            style: AppTextStyles.text12.copyWith(color: AppColors.subTextColor),
           ),
         ),
         Expanded(

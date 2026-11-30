@@ -57,9 +57,7 @@ class DepartmentEmployeesView extends GetView<DepartmentEmployeesController> {
                     padding: AppSpaces.horizontalPadding,
                     child: Obx(
                       () => CustomScreenHeader(
-                        title: controller.isCompanyMode.value
-                            ? 'Employees'
-                            : 'Department Directory',
+                        title: 'Employees',
                         subtitle: controller.isCompanyMode.value
                             ? 'Company employees & organizational records'
                             : (AppPreferences.hasPermission(

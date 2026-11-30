@@ -16,13 +16,19 @@ class EvaluationRepo {
   /// GET /performance/reviews?box=mine|to_review
   Future<List<PerformanceReviewListItemModel>> fetchReviews({
     String box = 'mine',
+    String? employeeId,
   }) async {
-    final methodTag = '$_originTag -> fetchReviews(box: $box)';
+    final methodTag =
+        '$_originTag -> fetchReviews(box: $box, emp: ${employeeId ?? "self"})';
     try {
       final response = await ApiClient.request(
         endpoint: ApiEndpoints.performanceReviews,
         method: HttpMethod.get,
-        queryParameters: {'box': box},
+        queryParameters: {
+          'box': box,
+          if (employeeId != null && employeeId.isNotEmpty)
+            'employee_id': employeeId,
+        },
         tag: methodTag,
         showToastOnError: false,
       );
@@ -41,7 +47,12 @@ class EvaluationRepo {
       }
       return [];
     } on ApiException catch (e) {
-      if (e.statusCode == 403 || e.statusCode == 401) rethrow;
+      if ((employeeId != null && employeeId.isNotEmpty) ||
+          e.statusCode == 403 ||
+          e.statusCode == 401 ||
+          e.statusCode == 404) {
+        rethrow;
+      }
       return [];
     } catch (e, stackTrace) {
       ExceptionHandler.handle(

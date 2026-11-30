@@ -40,7 +40,7 @@ class AssetsView extends GetView<AssetController> {
                       subtitle: 'Hardware, equipment & digital inventory',
                     ),
                   ),
-                  AppSpaces.vSpace14,
+                  AppSpaces.vSpace16,
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh: () => controller.loadAssets(isRefresh: true),
@@ -59,30 +59,30 @@ class AssetsView extends GetView<AssetController> {
                             // Component 1: Asset Telemetry Strip
                             const AssetTelemetryStrip(),
 
-                      AppSpaces.vSpace14,
+                            AppSpaces.vSpace12,
 
-                      // Component 2: Filter Tabs Row
-                      _buildFilterTabs(),
+                            // Component 2: Filter Tabs Row
+                            _buildFilterTabs(),
 
-                      AppSpaces.vSpace16,
+                            AppSpaces.vSpace30,
 
-                      // Section Header: Active Count
-                      _buildSectionHeader(),
+                            // Section Header: Active Count
+                            _buildSectionHeader(),
 
-                      AppSpaces.vSpace10,
+                            AppSpaces.vSpace10,
 
-                      // Component 3: Assets List / States
-                      _buildAssetsList(context),
+                            // Component 3: Assets List / States
+                            _buildAssetsList(context),
 
-                      // Bottom clearance for navigation
-                      SizedBox(height: 80.h),
-                    ],
+                            // Bottom clearance for navigation
+                            SizedBox(height: 80.h),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ),
-                  ],
-                ),
             ),
           ],
         ),
@@ -139,8 +139,9 @@ class AssetsView extends GetView<AssetController> {
                     child: Text(
                       tab,
                       style: AppTextStyles.text12.copyWith(
-                        fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.w600,
+                        fontWeight: isSelected
+                            ? FontWeight.bold
+                            : FontWeight.w600,
                         color: isSelected
                             ? AppColors.white
                             : AppColors.subTextColor,
@@ -153,7 +154,7 @@ class AssetsView extends GetView<AssetController> {
           });
         },
       ),
-    );  
+    );
   }
 
   Widget _buildSectionHeader() {
@@ -197,7 +198,7 @@ class AssetsView extends GetView<AssetController> {
           padding: EdgeInsets.symmetric(vertical: 40.h),
           child: Center(
             child: CustomStateView.error(
-              title: 'Access Restricted',
+              title: controller.errorTitle.value,
               message: controller.accessRestrictedMessage.value.isNotEmpty
                   ? controller.accessRestrictedMessage.value
                   : 'You do not have permission to view company assets.',
@@ -239,10 +240,7 @@ class AssetsView extends GetView<AssetController> {
         separatorBuilder: (_, _) => AppSpaces.vSpace12,
         itemBuilder: (context, index) {
           final item = items[index];
-          return AssetCardTile(
-            key: ValueKey(item.id),
-            assignment: item,
-          );
+          return AssetCardTile(key: ValueKey(item.id), assignment: item);
         },
       );
     });

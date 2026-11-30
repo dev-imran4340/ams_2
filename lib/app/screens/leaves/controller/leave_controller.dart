@@ -27,7 +27,10 @@ class LeaveController extends GetxController {
   final RxBool isCancelling = false.obs;
   final RxBool isLeaveModuleActive = true.obs;
   final RxBool isAccessRestricted = false.obs;
+  final RxString errorTitle = 'Access Restricted'.obs;
   final RxString accessRestrictedMessage = ''.obs;
+  final RxString targetEmployeeId = ''.obs;
+  final RxString targetEmployeeName = ''.obs;
 
   // Collections
   final RxList<LeaveTypeModel> leaveTypes = <LeaveTypeModel>[].obs;
@@ -86,6 +89,15 @@ class LeaveController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    final args = Get.arguments;
+    if (args is Map) {
+      if (args['employeeId'] != null) {
+        targetEmployeeId.value = args['employeeId'].toString();
+      }
+      if (args['employeeName'] != null) {
+        targetEmployeeName.value = args['employeeName'].toString();
+      }
+    }
     loadLeaveData();
   }
 
@@ -122,26 +134,44 @@ class LeaveController extends GetxController {
     try {
       isLoading.value = true;
       isAccessRestricted.value = false;
+      errorTitle.value = 'Access Restricted';
       accessRestrictedMessage.value = '';
       isLeaveModuleActive.value =
-          _isFromKiosk || AppPreferences.hasModule('leave');
+          _isFromKiosk ||
+          targetEmployeeId.value.isNotEmpty ||
+          AppPreferences.hasModule('leave');
 
       if (!isLeaveModuleActive.value) {
         isAccessRestricted.value = true;
+        errorTitle.value = 'Leave Module Disabled';
         accessRestrictedMessage.value =
-            'Leave module is not included in your company subscription.';
+            'Leave management is not included in your company subscription.';
         return;
       }
 
-      if (!_isFromKiosk &&
+      if (targetEmployeeId.value.isEmpty &&
+          !_isFromKiosk &&
           !AppPreferences.hasPermission(AppPermissions.leaveView)) {
         isAccessRestricted.value = true;
+        errorTitle.value = 'Access Restricted';
         accessRestrictedMessage.value =
             'You do not have permission to view leave balances or records.';
         return;
       }
 
       try {
+        if (targetEmployeeId.value.isNotEmpty) {
+          final audit = await repo.fetchEmployeeLeave(targetEmployeeId.value);
+          if (audit != null) {
+            balances.assignAll(audit.balances);
+            leaveRequests.assignAll(audit.requests);
+          } else {
+            balances.clear();
+            leaveRequests.clear();
+          }
+          return;
+        }
+
         final isCompany = AppPreferences.isCompanyMode;
         final results = await Future.wait([
           repo.fetchLeaveTypes(),
@@ -165,11 +195,16 @@ class LeaveController extends GetxController {
           selectedLeaveType.value = types.first.name;
         }
       } on ApiException catch (e) {
-        if (e.statusCode == 403 || e.errorCode == 'forbidden') {
-          isAccessRestricted.value = true;
-          accessRestrictedMessage.value =
-              e.message.isNotEmpty ? e.message : 'This action is not allowed.';
+        isAccessRestricted.value = true;
+        if (e.statusCode == 404) {
+          errorTitle.value = 'Not Found';
+        } else if (e.isForbidden || e.errorCode == 'forbidden') {
+          errorTitle.value = 'Access Restricted';
+        } else {
+          errorTitle.value = 'Unable to Load';
         }
+        accessRestrictedMessage.value =
+            e.message.isNotEmpty ? e.message : 'Failed to load leave records.';
       } catch (_) {}
     } finally {
       isLoading.value = false;

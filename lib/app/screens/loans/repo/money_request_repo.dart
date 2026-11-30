@@ -43,11 +43,15 @@ class MoneyRequestRepo {
   Future<List<MoneyRequestItemModel>> fetchMoneyRequests({
     int page = 1,
     int perPage = 25,
+    String? employeeId,
   }) async {
-    final methodTag = '$_originTag -> fetchMoneyRequests(page: $page)';
+    final methodTag =
+        '$_originTag -> fetchMoneyRequests(page: $page, emp: ${employeeId ?? "me"})';
     try {
       final response = await ApiClient.request(
-        endpoint: ApiEndpoints.meMoneyRequests,
+        endpoint: employeeId != null && employeeId.isNotEmpty
+            ? ApiEndpoints.employeeMoneyRequests(employeeId)
+            : ApiEndpoints.meMoneyRequests,
         method: HttpMethod.get,
         queryParameters: {
           'page': page,
@@ -68,7 +72,11 @@ class MoneyRequestRepo {
       }
       return [];
     } on ApiException catch (e) {
-      if (e.statusCode == 403) rethrow;
+      if ((employeeId != null && employeeId.isNotEmpty) ||
+          e.statusCode == 403 ||
+          e.statusCode == 404) {
+        rethrow;
+      }
       return [];
     } catch (e, stackTrace) {
       ExceptionHandler.handle(
