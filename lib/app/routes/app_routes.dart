@@ -41,6 +41,10 @@ abstract class Routes {
   static const HELPDESK_TICKET = '/helpdesk-ticket';
   static const JOB_DESCRIPTION = '/job-description';
   static const EMPLOYEES = '/employees';
+  static const SETTINGS = '/settings';
+  static const ABOUT_US = '/about-us';
+  static const HELP = '/help';
+  static const PRIVACY_POLICY = '/privacy-policy';
 
   // Company & Enterprise Kiosk Flows
   static const COMPANY_DASHBOARD = '/company-dashboard';

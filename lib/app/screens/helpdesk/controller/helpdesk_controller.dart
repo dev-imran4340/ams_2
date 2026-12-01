@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 
 import '../../../api/app_preferences.dart';
 import '../../../core/services/permission_service.dart';
-import '../../../core/utils/app_colors.dart';
 import '../../../core/widgets/custom_snackbar.dart';
 import '../model/helpdesk_model.dart';
 import '../repo/helpdesk_repo.dart';
@@ -17,6 +16,8 @@ class HelpdeskController extends GetxController {
 
   // State Observables
   final RxBool isLoading = false.obs;
+  final RxBool hasError = false.obs;
+  final RxString errorMessage = ''.obs;
   final RxBool isDetailsLoading = false.obs;
   final RxBool isCreatingTicket = false.obs;
   final RxBool isPostingMessage = false.obs;
@@ -124,6 +125,8 @@ class HelpdeskController extends GetxController {
   Future<void> loadInitialData({bool isRefresh = false}) async {
     try {
       isLoading.value = true;
+      hasError.value = false;
+      errorMessage.value = '';
       final results = await Future.wait([
         repo.fetchTickets(),
         repo.fetchCategories(),
@@ -134,6 +137,9 @@ class HelpdeskController extends GetxController {
 
       if (ticketList != null) {
         tickets.assignAll(ticketList);
+      } else {
+        hasError.value = true;
+        errorMessage.value = 'Unable to load helpdesk tickets. Please try again.';
       }
       if (catList != null) {
         categories.assignAll(catList);
@@ -334,7 +340,16 @@ class HelpdeskController extends GetxController {
     if (ticket == null) return false;
 
     final body = messageController.text.trim();
-    if (body.isEmpty) return false;
+    if (body.isEmpty) {
+      CustomSnackbar.showWarning(
+        title: 'Message Required',
+        message: 'Please enter a message before sending.',
+      );
+      messageFocusNode.requestFocus();
+      return false;
+    }
+
+    final bool wasResolved = ticket.isResolved;
 
     // 1. Optimistic UI update: Immediately append message to chat
     final tempId = 'temp_${DateTime.now().millisecondsSinceEpoch}';
@@ -355,8 +370,8 @@ class HelpdeskController extends GetxController {
     final optimisticTicket = ticket.copyWith(
       messages: updatedMessages,
       lastActivityAt: optimisticMessage.createdAt,
-      status: ticket.isResolved ? 'open' : ticket.status,
-      statusLabel: ticket.isResolved ? 'Open' : ticket.statusLabel,
+      status: wasResolved ? 'open' : ticket.status,
+      statusLabel: wasResolved ? 'Open' : ticket.statusLabel,
     );
 
     selectedTicket.value = optimisticTicket;
@@ -376,6 +391,16 @@ class HelpdeskController extends GetxController {
         body: body,
       );
 
+      if (serverMessage == null) {
+        // Revert optimistic update when API returns null
+        selectedTicket.value = previousTicket;
+        if (ticketIndex != -1) {
+          tickets[ticketIndex] = previousTicket;
+        }
+        messageController.text = body;
+        return false;
+      }
+
       // 2. Fetch authoritative ticket state from server to guarantee synchronization
       final freshTicket = await repo.fetchTicketDetails(ticket.id);
       if (freshTicket != null) {
@@ -384,15 +409,25 @@ class HelpdeskController extends GetxController {
         if (idx != -1) {
           tickets[idx] = freshTicket;
         }
-      } else if (serverMessage != null) {
+      } else {
         final syncedMessages = List<HelpdeskMessageModel>.from(previousTicket.messages)..add(serverMessage);
-        final syncedTicket = previousTicket.copyWith(messages: syncedMessages);
+        final syncedTicket = previousTicket.copyWith(
+          messages: syncedMessages,
+          status: wasResolved ? 'open' : previousTicket.status,
+          statusLabel: wasResolved ? 'Open' : previousTicket.statusLabel,
+        );
         selectedTicket.value = syncedTicket;
         if (ticketIndex != -1) {
           tickets[ticketIndex] = syncedTicket;
         }
       }
       scrollChatToBottom();
+      if (wasResolved) {
+        CustomSnackbar.showSuccess(
+          title: 'Ticket Reopened',
+          message: 'Your reply has been sent and the ticket has been reopened.',
+        );
+      }
       return true;
     } catch (e) {
       // Revert optimistic update on network error
@@ -409,23 +444,23 @@ class HelpdeskController extends GetxController {
 
   /// Cancels an open ticket
   Future<void> cancelTicket(String ticketId) async {
+    if (isCancelling.value) return;
     try {
       isCancelling.value = true;
       final success = await repo.cancelTicket(ticketId);
       if (success) {
         HapticFeedback.mediumImpact();
-        if (Get.isBottomSheetOpen == true || Get.isDialogOpen == true) {
-          Get.back(); // Close details sheet if open
+        if (Get.isDialogOpen == true || Get.isBottomSheetOpen == true) {
+          Get.back(); // Close confirmation dialog
         }
-        await loadInitialData();
-        if (Get.context != null) {
-          Get.snackbar(
-            'Ticket Cancelled',
-            'The ticket has been successfully cancelled.',
-            backgroundColor: AppColors.secondary.withValues(alpha: 0.1),
-            colorText: AppColors.secondary,
-          );
-        }
+        await Future.wait([
+          loadTicketById(ticketId),
+          loadInitialData(isRefresh: true),
+        ]);
+        CustomSnackbar.showSuccess(
+          title: 'Ticket Cancelled',
+          message: 'The ticket has been successfully cancelled.',
+        );
       }
     } finally {
       isCancelling.value = false;

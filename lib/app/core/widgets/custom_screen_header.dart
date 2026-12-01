@@ -16,6 +16,7 @@ class CustomScreenHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final bool showBackButton;
+  final bool showDrawerButton;
   final VoidCallback? onBack;
   final List<Widget>? actions;
   final Widget? customTitleWidget;
@@ -29,6 +30,7 @@ class CustomScreenHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.showBackButton = true,
+    this.showDrawerButton = true,
     this.onBack,
     this.actions,
     this.customTitleWidget,
@@ -164,17 +166,35 @@ class CustomScreenHeader extends StatelessWidget {
               ),
         ),
 
-        // 3. Actions
-        if (actions != null && actions!.isNotEmpty) ...[
+        // 3. Actions + Automatic Drawer Menu Trigger on Index Tabs
+        if ((actions != null && actions!.isNotEmpty) ||
+            (showDrawerButton &&
+                !Navigator.canPop(context) &&
+                Get.isRegistered<IndexController>())) ...[
           AppSpaces.hSpace8,
           Row(
             mainAxisSize: MainAxisSize.min,
-            children: actions!
-                .map((action) => Padding(
-                      padding: EdgeInsets.only(left: 6.w),
-                      child: action,
-                    ))
-                .toList(),
+            children: [
+              if (actions != null)
+                ...actions!.map(
+                  (action) => Padding(
+                    padding: EdgeInsets.only(left: 6.w),
+                    child: action,
+                  ),
+                ),
+              if (showDrawerButton &&
+                  !Navigator.canPop(context) &&
+                  Get.isRegistered<IndexController>())
+                Padding(
+                  padding: EdgeInsets.only(left: 6.w),
+                  child: CustomScreenHeader.actionButton(
+                    icon: Icons.menu_rounded,
+                    iconColor: AppColors.primary,
+                    tooltip: 'Menu',
+                    onTap: () => Get.find<IndexController>().openDrawer(),
+                  ),
+                ),
+            ],
           ),
         ],
       ],

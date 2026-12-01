@@ -139,6 +139,13 @@ import '../screens/company/dashboard/repo/company_dashboard_repo.dart';
 import '../screens/company/kiosk_setup/view/kiosk_setup_view.dart';
 import '../screens/kiosk/view/kiosk_main_view.dart';
 
+import '../screens/settings/view/settings_view.dart';
+import '../screens/settings/view/about_us_view.dart';
+import '../screens/settings/view/help_view.dart';
+import '../screens/settings/view/privacy_policy_view.dart';
+import '../screens/settings/controller/settings_controller.dart';
+import '../screens/settings/repo/settings_repo.dart';
+
 class AppPages {
   // Default Fallback Entry Route (resolved dynamically in main.dart)
   static const INITIAL = Routes.LOGIN;
@@ -869,6 +876,44 @@ class AppPages {
           () => DepartmentEmployeesController(repo: Get.find()),
           fenix: true,
         );
+      }),
+    ),
+
+    // 45. App Settings & Sub-Pages (About Us, Help, Privacy Policy)
+    GetPage(
+      name: Routes.SETTINGS,
+      page: () => const SettingsView(),
+      middlewares: [AuthGuardMiddleware()],
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => SettingsRepo(), fenix: true);
+        Get.lazyPut(() => SettingsController(repo: Get.find()), fenix: true);
+      }),
+    ),
+    GetPage(
+      name: Routes.ABOUT_US,
+      page: () => const AboutUsView(),
+      middlewares: [AuthGuardMiddleware()],
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => SettingsRepo(), fenix: true);
+        Get.lazyPut(() => SettingsController(repo: Get.find()), fenix: true);
+      }),
+    ),
+    GetPage(
+      name: Routes.HELP,
+      page: () => const HelpView(),
+      middlewares: [AuthGuardMiddleware()],
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => SettingsRepo(), fenix: true);
+        Get.lazyPut(() => SettingsController(repo: Get.find()), fenix: true);
+      }),
+    ),
+    GetPage(
+      name: Routes.PRIVACY_POLICY,
+      page: () => const PrivacyPolicyView(),
+      middlewares: [AuthGuardMiddleware()],
+      binding: BindingsBuilder(() {
+        Get.lazyPut(() => SettingsRepo(), fenix: true);
+        Get.lazyPut(() => SettingsController(repo: Get.find()), fenix: true);
       }),
     ),
   ];

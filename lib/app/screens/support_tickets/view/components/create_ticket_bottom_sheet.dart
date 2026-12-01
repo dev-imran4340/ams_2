@@ -8,6 +8,7 @@ import '../../../../core/utils/app_colors.dart';
 import '../../../../core/utils/app_spaces.dart';
 import '../../../../core/utils/app_text_styles.dart';
 import '../../../../core/widgets/custom_button.dart';
+import '../../../../core/widgets/custom_dropdown.dart';
 import '../../../../core/widgets/custom_snackbar.dart';
 import '../../../../core/widgets/custom_text_field.dart';
 import '../../controller/support_ticket_controller.dart';
@@ -64,239 +65,258 @@ class _CreateTicketBottomSheetState extends State<CreateTicketBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.only(top: 60.h),
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.backgroundColor,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Drag Handle
-          AppSpaces.vSpace12,
-          Center(
-            child: Container(
-              width: 40.w,
-              height: 4.h,
-              decoration: BoxDecoration(
-                color: AppColors.borderColor,
-                borderRadius: BorderRadius.circular(2.r),
-              ),
-            ),
-          ),
-          AppSpaces.vSpace12,
+    return Obx(() {
+      final isSubmitting = widget.controller.isSubmitting.value;
 
-          // Header Row
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16.w),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      return PopScope(
+        canPop: !isSubmitting,
+        child: Container(
+          margin: EdgeInsets.only(top: 60.h),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.backgroundColor,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24.r)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Drag Handle
+              AppSpaces.vSpace12,
+              Center(
+                child: Container(
+                  width: 40.w,
+                  height: 4.h,
+                  decoration: BoxDecoration(
+                    color: AppColors.borderColor,
+                    borderRadius: BorderRadius.circular(2.r),
+                  ),
+                ),
+              ),
+              AppSpaces.vSpace12,
+
+              // Header Row
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Open Support Ticket',
-                      style: AppTextStyles.text18.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textColor,
-                      ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Open Support Ticket',
+                          style: AppTextStyles.text18.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textColor,
+                          ),
+                        ),
+                        AppSpaces.vSpace2,
+                        Text(
+                          'Questions or issues for the AMS operations team',
+                          style: AppTextStyles.text12.copyWith(
+                            color: AppColors.subTextColor,
+                          ),
+                        ),
+                      ],
                     ),
-                    AppSpaces.vSpace2,
-                    Text(
-                      'Questions or issues for the AMS operations team',
-                      style: AppTextStyles.text12.copyWith(
+                    IconButton(
+                      onPressed: isSubmitting ? null : () => Get.back(),
+                      icon: Icon(
+                        Icons.close_rounded,
                         color: AppColors.subTextColor,
+                        size: 22.sp,
                       ),
                     ),
                   ],
                 ),
-                IconButton(
-                  onPressed: () => Get.back(),
-                  icon: Icon(
-                    Icons.close_rounded,
-                    color: AppColors.subTextColor,
-                    size: 22.sp,
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
 
-          Divider(color: AppColors.borderColor, height: 16.h),
+              Divider(color: AppColors.borderColor, height: 16.h),
 
-          // Scrollable Form
-          Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Category Selection
-                  Text(
-                    'Ticket Category',
-                    style: AppTextStyles.text12.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textColor,
-                    ),
-                  ),
-                  AppSpaces.vSpace6,
-                  DropdownButtonFormField<String>(
-                    initialValue: widget.controller.selectedCategory.value,
-                    decoration: InputDecoration(
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12.w,
-                        vertical: 10.h,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.r),
-                        borderSide: BorderSide(color: AppColors.borderColor),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.r),
-                        borderSide: BorderSide(color: AppColors.borderColor),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10.r),
-                        borderSide: BorderSide(color: AppColors.secondary),
-                      ),
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'technical',
-                        child: Text('Technical Issue'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'account',
-                        child: Text('Account & Access'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'billing',
-                        child: Text('Billing & Invoicing'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'feature_request',
-                        child: Text('Feature Request'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'other',
-                        child: Text('General Inquiry'),
-                      ),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) {
-                        widget.controller.selectedCategory.value = val;
-                      }
-                    },
-                  ),
+              // Scrollable Form
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
+                  child: Form(
+                    key: widget.controller.createFormKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Category Selection (Using existing CustomDropdown)
+                        Builder(
+                          builder: (_) {
+                            final selectedCat = widget.controller.selectedCategory.value;
+                            final initialCat = SupportTicketController.categoryOptions
+                                .firstWhereOrNull((c) => c.key == selectedCat);
 
-                  AppSpaces.vSpace14,
-
-                  // Priority Chips
-                  Text(
-                    'Priority Level',
-                    style: AppTextStyles.text12.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textColor,
-                    ),
-                  ),
-                  AppSpaces.vSpace8,
-                  Obx(() {
-                    final current = widget.controller.selectedPriority.value;
-                    final priorities = [
-                      {'key': 'low', 'label': 'Low'},
-                      {'key': 'normal', 'label': 'Normal'},
-                      {'key': 'high', 'label': 'High'},
-                      {'key': 'urgent', 'label': 'Urgent'},
-                    ];
-
-                    return Row(
-                      children: priorities.map((p) {
-                        final isSelected = current == p['key'];
-                        Color chipColor = AppColors.secondary;
-                        if (p['key'] == 'urgent' || p['key'] == 'high') {
-                          chipColor = AppColors.error;
-                        }
-
-                        return Expanded(
-                          child: GestureDetector(
-                            onTap: () => widget.controller
-                                .selectedPriority.value = p['key']!,
-                            child: Container(
-                              margin: EdgeInsets.symmetric(horizontal: 3.w),
-                              padding: EdgeInsets.symmetric(vertical: 8.h),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? chipColor.withValues(alpha: 0.12)
-                                    : AppColors.cardBackground,
-                                borderRadius: BorderRadius.circular(8.r),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? chipColor
-                                      : AppColors.borderColor,
-                                  width: isSelected ? 1.5.w : 1.w,
-                                ),
+                            return CustomDropdown<SupportCategoryOption>(
+                              labelText: 'Ticket Category',
+                              isRequired: true,
+                              hintText: 'Select Category',
+                              items: SupportTicketController.categoryOptions,
+                              initialItem: initialCat,
+                              enabled: !isSubmitting,
+                              fillColor: AppColors.cardBackground,
+                              borderColor: AppColors.borderColor,
+                              prefixIcon: Icon(
+                                Icons.category_outlined,
+                                size: 18.sp,
+                                color: AppColors.primary,
                               ),
-                              child: Center(
-                                child: Text(
-                                  p['label']!,
-                                  style: AppTextStyles.text10.copyWith(
-                                    fontWeight: isSelected
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    color: isSelected
-                                        ? chipColor
-                                        : AppColors.subTextColor,
-                                  ),
-                                ),
-                              ),
-                            ),
+                              onChanged: (cat) {
+                                if (cat != null) {
+                                  widget.controller.selectedCategory.value = cat.key;
+                                }
+                              },
+                              validator: (cat) {
+                                if (cat == null) {
+                                  return 'Please select a category';
+                                }
+                                return null;
+                              },
+                            );
+                          },
+                        ),
+
+                        AppSpaces.vSpace14,
+
+                        // Priority Chips
+                        Text(
+                          'Priority Level',
+                          style: AppTextStyles.text12.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textColor,
                           ),
-                        );
-                      }).toList(),
-                    );
-                  }),
+                        ),
+                        AppSpaces.vSpace8,
+                        Builder(
+                          builder: (_) {
+                            final current = widget.controller.selectedPriority.value;
+                            final priorities = [
+                              {'key': 'low', 'label': 'Low'},
+                              {'key': 'normal', 'label': 'Normal'},
+                              {'key': 'high', 'label': 'High'},
+                              {'key': 'urgent', 'label': 'Urgent'},
+                            ];
 
-                  AppSpaces.vSpace14,
+                            return Row(
+                              children: priorities.map((p) {
+                                final isSelected = current == p['key'];
+                                Color chipColor = AppColors.secondary;
+                                if (p['key'] == 'urgent' || p['key'] == 'high') {
+                                  chipColor = AppColors.error;
+                                }
 
-                  // Subject Input
-                  Text(
-                    'Subject *',
-                    style: AppTextStyles.text12.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textColor,
-                    ),
-                  ),
-                  AppSpaces.vSpace6,
-                  CustomTextField(
-                    controller: widget.controller.subjectController,
-                    hintText: 'Brief summary of the issue (max 150 chars)',
-                    maxLength: 150,
-                  ),
+                                return Expanded(
+                                  child: GestureDetector(
+                                    onTap: isSubmitting
+                                        ? null
+                                        : () => widget.controller
+                                            .selectedPriority.value = p['key']!,
+                                    child: Container(
+                                      margin: EdgeInsets.symmetric(horizontal: 3.w),
+                                      padding: EdgeInsets.symmetric(vertical: 8.h),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? chipColor.withValues(alpha: 0.12)
+                                            : AppColors.cardBackground,
+                                        borderRadius: BorderRadius.circular(8.r),
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? chipColor
+                                              : AppColors.borderColor,
+                                          width: isSelected ? 1.5.w : 1.w,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          p['label']!,
+                                          style: AppTextStyles.text10.copyWith(
+                                            fontWeight: isSelected
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: isSelected
+                                                ? chipColor
+                                                : AppColors.subTextColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            );
+                          },
+                        ),
 
-                  AppSpaces.vSpace14,
+                        AppSpaces.vSpace14,
 
-                  // Description Body
-                  Text(
-                    'Message Description *',
-                    style: AppTextStyles.text12.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textColor,
-                    ),
-                  ),
-                  AppSpaces.vSpace6,
-                  CustomTextField(
-                    controller: widget.controller.bodyController,
-                    hintText:
-                        'Detailed description of what happened, device info, error messages...',
-                    maxLines: 4,
-                  ),
+                        // Subject Input
+                        Text(
+                          'Subject *',
+                          style: AppTextStyles.text12.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textColor,
+                          ),
+                        ),
+                        AppSpaces.vSpace6,
+                        CustomTextField(
+                          controller: widget.controller.subjectController,
+                          focusNode: widget.controller.subjectFocusNode,
+                          enabled: !isSubmitting,
+                          hintText: 'Brief summary of the issue (max 150 chars)',
+                          maxLength: 150,
+                          fillColor: AppColors.cardBackground,
+                          borderColor: AppColors.borderColor,
+                          borderRadius: 12.r,
+                          validator: (val) {
+                            final trimmed = val?.trim() ?? '';
+                            if (trimmed.isEmpty) {
+                              return 'Subject is required';
+                            }
+                            if (trimmed.length > 150) {
+                              return 'Subject must be 150 characters or less';
+                            }
+                            return null;
+                          },
+                        ),
 
-                  AppSpaces.vSpace14,
+                        AppSpaces.vSpace14,
+
+                        // Description Body
+                        Text(
+                          'Message Description *',
+                          style: AppTextStyles.text12.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textColor,
+                          ),
+                        ),
+                        AppSpaces.vSpace6,
+                        CustomTextField(
+                          controller: widget.controller.bodyController,
+                          focusNode: widget.controller.bodyFocusNode,
+                          enabled: !isSubmitting,
+                          hintText:
+                              'Detailed description of what happened, device info, error messages...',
+                          maxLines: 4,
+                          fillColor: AppColors.cardBackground,
+                          borderColor: AppColors.borderColor,
+                          borderRadius: 12.r,
+                          validator: (val) {
+                            final trimmed = val?.trim() ?? '';
+                            if (trimmed.isEmpty) {
+                              return 'Description is required';
+                            }
+                            if (trimmed.length < 2) {
+                              return 'Please provide at least 2 characters describing your issue';
+                            }
+                            return null;
+                          },
+                        ),
+
+                        AppSpaces.vSpace14,
 
                   // Attachments Section
                   Row(
@@ -387,77 +407,86 @@ class _CreateTicketBottomSheetState extends State<CreateTicketBottomSheet> {
                   }),
 
                   // Add Attachment Buttons
-                  Obx(() {
-                    if (widget.controller.newTicketAttachments.length >= 5) {
-                      return const SizedBox.shrink();
-                    }
+                  Builder(
+                    builder: (_) {
+                      if (widget.controller.newTicketAttachments.length >= 5) {
+                        return const SizedBox.shrink();
+                      }
 
-                    return Row(
-                      children: [
-                        CustomButton(
-                          text: 'Camera',
-                          isOutlined: true,
-                          borderColor: AppColors.borderColor,
-                          textColor: AppColors.primary,
-                          borderRadius: 8.r,
-                          icon: Icon(
-                            Icons.camera_alt_outlined,
-                            size: 16.sp,
-                            color: AppColors.primary,
+                      return Row(
+                        children: [
+                          CustomButton(
+                            text: 'Camera',
+                            isOutlined: true,
+                            borderColor: AppColors.borderColor,
+                            textColor: AppColors.primary,
+                            borderRadius: 8.r,
+                            icon: Icon(
+                              Icons.camera_alt_outlined,
+                              size: 16.sp,
+                              color: AppColors.primary,
+                            ),
+                            onPressed: isSubmitting
+                                ? null
+                                : () => _pickAttachment(ImageSource.camera),
                           ),
-                          onPressed: () =>
-                              _pickAttachment(ImageSource.camera),
-                        ),
-                        AppSpaces.hSpace8,
-                        CustomButton(
-                          text: 'Gallery',
-                          isOutlined: true,
-                          borderColor: AppColors.borderColor,
-                          textColor: AppColors.primary,
-                          borderRadius: 8.r,
-                          icon: Icon(
-                            Icons.photo_library_outlined,
-                            size: 16.sp,
-                            color: AppColors.primary,
+                          AppSpaces.hSpace8,
+                          CustomButton(
+                            text: 'Gallery',
+                            isOutlined: true,
+                            borderColor: AppColors.borderColor,
+                            textColor: AppColors.primary,
+                            borderRadius: 8.r,
+                            icon: Icon(
+                              Icons.photo_library_outlined,
+                              size: 16.sp,
+                              color: AppColors.primary,
+                            ),
+                            onPressed: isSubmitting
+                                ? null
+                                : () => _pickAttachment(ImageSource.gallery),
                           ),
-                          onPressed: () =>
-                              _pickAttachment(ImageSource.gallery),
-                        ),
-                      ],
-                    );
-                  }),
+                        ],
+                      );
+                    },
+                  ),
 
                   AppSpaces.vSpace20,
 
                   // Submit Button
-                  Obx(() => CustomButton(
-                        text: widget.controller.isSubmitting.value
-                            ? 'Submitting Ticket...'
-                            : 'Submit Support Ticket',
-                        isGradient: true,
-                        isLoading: widget.controller.isSubmitting.value,
-                        onPressed: () async {
-                          if (widget.controller.isSubmitting.value) return;
-                          final navigator = Navigator.of(context, rootNavigator: false);
-                          final success =
-                              await widget.controller.submitNewTicket();
-                          if (success) {
-                            if (mounted && navigator.canPop()) {
-                              navigator.pop();
-                            } else if (Get.isBottomSheetOpen == true) {
-                              Get.back();
+                  CustomButton(
+                    text: isSubmitting
+                        ? 'Submitting Ticket...'
+                        : 'Submit Support Ticket',
+                    isGradient: true,
+                    isLoading: isSubmitting,
+                    onPressed: isSubmitting
+                        ? null
+                        : () async {
+                            final navigator =
+                                Navigator.of(context, rootNavigator: false);
+                            final success =
+                                await widget.controller.submitNewTicket();
+                            if (success) {
+                              if (mounted && navigator.canPop()) {
+                                navigator.pop();
+                              } else if (Get.isBottomSheetOpen == true) {
+                                Get.back();
+                              }
                             }
-                          }
-                        },
-                      )),
+                          },
+                  ),
 
                   AppSpaces.vSpace16,
                 ],
               ),
             ),
           ),
-        ],
-      ),
-    );
+        ),
+      ],
+    ),
+  ),
+);
+    });
   }
 }

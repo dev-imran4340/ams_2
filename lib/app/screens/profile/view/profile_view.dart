@@ -12,6 +12,7 @@ import '../../../core/widgets/custom_snackbar.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/employee_ambient_header.dart';
 import '../../../core/widgets/network_boundary_wrapper.dart';
+import '../../../routes/app_routes.dart';
 import '../controller/profile_controller.dart';
 import 'components/profile_header_card.dart';
 
@@ -339,7 +340,7 @@ class ProfileView extends GetView<ProfileController> {
   /// Small Card 3: App Settings (with distinct Violet accent)
   Widget _buildSettingsCard(BuildContext context) {
     return _buildSmallCardContainer(
-      onTap: () => _showSettingsSheet(context),
+      onTap: () => Get.toNamed(Routes.SETTINGS),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -629,165 +630,6 @@ class ProfileView extends GetView<ProfileController> {
         size: 16.sp,
         color: AppColors.secondary,
       ),
-    );
-  }
-
-  /// Modal sheet for Workplace Settings & Preferences
-  void _showSettingsSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      barrierColor: AppColors.primary.withValues(alpha: 0.6),
-      builder: (ctx) {
-        return Container(
-          padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 16.h),
-          decoration: BoxDecoration(
-            color: AppColors.cardBackground,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(22.r),
-              topRight: Radius.circular(22.r),
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40.w,
-                  height: 4.h,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderColor,
-                    borderRadius: BorderRadius.circular(4.r),
-                  ),
-                ),
-              ),
-              AppSpaces.vSpace14,
-              Text(
-                'Workplace Settings',
-                style: AppTextStyles.text16.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textColor,
-                ),
-              ),
-              AppSpaces.vSpace4,
-              Text(
-                'Manage alerts, location presence, and biometric access.',
-                style: AppTextStyles.text12.copyWith(
-                  color: AppColors.subTextColor,
-                ),
-              ),
-              AppSpaces.vSpace14,
-
-              // Shift Reminders
-              Obx(() {
-                return _buildSettingRow(
-                  icon: Icons.notifications_active_outlined,
-                  title: 'Shift Reminders',
-                  subtitle: 'Daily check-in / check-out alerts',
-                  value: controller.shiftReminders.value,
-                  onChanged: controller.toggleReminders,
-                );
-              }),
-
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.h),
-                child: Divider(
-                  height: 1,
-                  thickness: 0.6,
-                  color: AppColors.borderColor.withValues(alpha: 0.6),
-                ),
-              ),
-
-              // Geofence Check
-              Obx(() {
-                return _buildSettingRow(
-                  icon: Icons.location_on_outlined,
-                  title: 'Geofence Presence Check',
-                  subtitle: 'Validate presence at authorized job sites',
-                  value: controller.geofenceAutoCheck.value,
-                  onChanged: controller.toggleGeofence,
-                );
-              }),
-
-              Padding(
-                padding: EdgeInsets.symmetric(vertical: 8.h),
-                child: Divider(
-                  height: 1,
-                  thickness: 0.6,
-                  color: AppColors.borderColor.withValues(alpha: 0.6),
-                ),
-              ),
-
-              // Biometric Punch
-              Obx(() {
-                return _buildSettingRow(
-                  icon: Icons.fingerprint_rounded,
-                  title: 'Biometric Login',
-                  subtitle: 'Touch ID / Face unlock for rapid check-in',
-                  value: controller.biometricPunch.value,
-                  onChanged: controller.toggleBiometric,
-                );
-              }),
-
-              AppSpaces.vSpace18,
-              CustomButton(text: 'Done', onPressed: () => Navigator.pop(ctx)),
-              AppSpaces.vSpace10,
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  /// Helper row inside settings sheet
-  Widget _buildSettingRow({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Row(
-      children: [
-        Container(
-          width: 32.r,
-          height: 32.r,
-          decoration: BoxDecoration(
-            color: AppColors.purpleLight,
-            borderRadius: BorderRadius.circular(8.r),
-          ),
-          child: Icon(icon, size: 16.sp, color: AppColors.purpleDeep),
-        ),
-        AppSpaces.hSpace10,
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: AppTextStyles.text12.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textColor,
-                ),
-              ),
-              AppSpaces.vSpace2,
-              Text(
-                subtitle,
-                style: AppTextStyles.text10.copyWith(
-                  color: AppColors.subTextColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Switch.adaptive(
-          value: value,
-          onChanged: onChanged,
-          activeTrackColor: AppColors.secondary.withValues(alpha: 0.35),
-          activeThumbColor: AppColors.secondary,
-        ),
-      ],
     );
   }
 }

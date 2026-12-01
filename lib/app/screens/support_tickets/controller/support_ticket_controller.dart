@@ -11,6 +11,30 @@ import '../../../core/widgets/custom_snackbar.dart';
 import '../model/support_ticket_model.dart';
 import '../repo/support_ticket_repo.dart';
 
+/// Category option item for the Support Ticket category dropdown
+class SupportCategoryOption {
+  final String key;
+  final String label;
+
+  const SupportCategoryOption({
+    required this.key,
+    required this.label,
+  });
+
+  @override
+  String toString() => label;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SupportCategoryOption &&
+          runtimeType == other.runtimeType &&
+          key == other.key;
+
+  @override
+  int get hashCode => key.hashCode;
+}
+
 /// GetX Controller for Support Tickets & Helpdesk (Phase 10)
 /// Strictly adheres to .agents/rules/ams.md:
 /// - Resource disposal in onClose()
@@ -62,6 +86,11 @@ class SupportTicketController extends GetxController {
   final selectedTicket = Rxn<SupportTicketDetailsModel>();
   final isLoadingThread = false.obs;
 
+  // Form Key & Focus Nodes (Create Ticket Form)
+  final createFormKey = GlobalKey<FormState>();
+  final subjectFocusNode = FocusNode();
+  final bodyFocusNode = FocusNode();
+
   // Text Controllers
   final subjectController = TextEditingController();
   final bodyController = TextEditingController();
@@ -73,6 +102,13 @@ class SupportTicketController extends GetxController {
   Timer? _threadPollingTimer;
 
   // New Ticket Form State
+  static const List<SupportCategoryOption> categoryOptions = [
+    SupportCategoryOption(key: 'technical', label: 'Technical Issue'),
+    SupportCategoryOption(key: 'account', label: 'Account & Access'),
+    SupportCategoryOption(key: 'billing', label: 'Billing & Invoicing'),
+    SupportCategoryOption(key: 'feature_request', label: 'Feature Request'),
+    SupportCategoryOption(key: 'other', label: 'General Inquiry'),
+  ];
   final selectedCategory = 'technical'.obs;
   final selectedPriority = 'normal'.obs;
   final newTicketAttachments = <File>[].obs;
@@ -88,6 +124,8 @@ class SupportTicketController extends GetxController {
   void onClose() {
     _threadPollingTimer?.cancel();
     _threadPollingTimer = null;
+    subjectFocusNode.dispose();
+    bodyFocusNode.dispose();
     subjectController.dispose();
     bodyController.dispose();
     replyController.dispose();
@@ -220,7 +258,7 @@ class SupportTicketController extends GetxController {
     }
   }
 
-  /// Creates a new support ticket
+  /// Creates a new support ticket with FormKey validation & auto-scroll/focus on error
   Future<bool> submitNewTicket() async {
     if (!canRaise) {
       CustomSnackbar.showError(
@@ -229,18 +267,39 @@ class SupportTicketController extends GetxController {
       return false;
     }
 
-    final subject = subjectController.text.trim();
-    final body = bodyController.text.trim();
+    if (createFormKey.currentState != null &&
+        !createFormKey.currentState!.validate()) {
+      final subjectTrimmed = subjectController.text.trim();
+      final bodyTrimmed = bodyController.text.trim();
 
-    if (subject.isEmpty) {
-      CustomSnackbar.showError(message: 'Please enter a ticket subject.');
+      if (subjectTrimmed.isEmpty || subjectTrimmed.length > 150) {
+        final ctx = subjectFocusNode.context;
+        if (ctx != null) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
+        }
+        subjectFocusNode.requestFocus();
+      } else if (bodyTrimmed.length < 2) {
+        final ctx = bodyFocusNode.context;
+        if (ctx != null) {
+          Scrollable.ensureVisible(
+            ctx,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          );
+        }
+        bodyFocusNode.requestFocus();
+      }
       return false;
     }
 
-    if (body.length < 2) {
-      CustomSnackbar.showError(
-        message: 'Please provide at least 2 characters describing your issue.',
-      );
+    final subject = subjectController.text.trim();
+    final body = bodyController.text.trim();
+
+    if (subject.isEmpty || body.length < 2) {
       return false;
     }
 

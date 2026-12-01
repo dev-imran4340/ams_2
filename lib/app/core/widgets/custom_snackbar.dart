@@ -7,6 +7,10 @@ import '../utils/app_colors.dart';
 import '../utils/app_text_styles.dart';
 
 class CustomSnackbar {
+  static String? _lastKey;
+  static DateTime? _lastShownAt;
+  static const Duration _dedupeWindow = Duration(seconds: 3);
+
   /// Displays a floating top snackbar safely using Get.rawSnackbar with Toast fallback.
   /// Immune to "An OverlayEntry should be removed only once" crashes across route transitions.
   static void _showSnackbar({
@@ -16,6 +20,16 @@ class CustomSnackbar {
     required IconData icon,
     Duration duration = const Duration(seconds: 2),
   }) {
+    final key = '$title|$message';
+    final now = DateTime.now();
+    if (_lastKey == key &&
+        _lastShownAt != null &&
+        now.difference(_lastShownAt!) < _dedupeWindow) {
+      return;
+    }
+    _lastKey = key;
+    _lastShownAt = now;
+
     if (Get.overlayContext == null) {
       _fallbackToast(message, backgroundColor);
       return;

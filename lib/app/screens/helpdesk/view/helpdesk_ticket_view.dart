@@ -87,14 +87,22 @@ class _HelpdeskTicketViewState extends State<HelpdeskTicketView> {
                         onBack: () => Get.back(),
                         actions:
                             (ticket != null &&
-                                (ticket.isOpen || ticket.isInProgress))
+                                (ticket.isOpen ||
+                                    ticket.isInProgress ||
+                                    ticket.isWaitingOnUser))
                             ? [
                                 CustomScreenHeader.actionButton(
                                   icon: Icons.cancel_outlined,
                                   iconColor: AppColors.error,
                                   tooltip: 'Cancel Ticket',
-                                  onTap: () =>
-                                      _confirmCancelTicket(context, ticket.id),
+                                  onTap: () {
+                                    if (!controller.isCancelling.value) {
+                                      _confirmCancelTicket(
+                                        context,
+                                        ticket.id,
+                                      );
+                                    }
+                                  },
                                 ),
                               ]
                             : null,
@@ -441,30 +449,37 @@ class _HelpdeskTicketViewState extends State<HelpdeskTicketView> {
                 ),
               ),
 
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: CustomTextField(
-                    controller: controller.messageController,
-                    focusNode: controller.messageFocusNode,
-                    hintText: 'Type your message to HR...',
-                    maxLines: 4,
-                    fillColor: AppColors.backgroundColor,
-                    borderColor: AppColors.borderColor,
-                    borderRadius: 20.r,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 10.h),
+            Obx(() {
+              final isSending = controller.isPostingMessage.value;
+              final isCancelling = controller.isCancelling.value;
+              final isBusy = isSending || isCancelling;
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: CustomTextField(
+                      controller: controller.messageController,
+                      focusNode: controller.messageFocusNode,
+                      enabled: !isBusy,
+                      hintText: 'Type your message to HR...',
+                      maxLines: 4,
+                      fillColor: AppColors.backgroundColor,
+                      borderColor: AppColors.borderColor,
+                      borderRadius: 20.r,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14.w,
+                        vertical: 10.h,
+                      ),
+                    ),
                   ),
-                ),
-                AppSpaces.hSpace8,
-                Obx(() {
-                  final isSending = controller.isPostingMessage.value;
-                  return Padding(
+                  AppSpaces.hSpace8,
+                  Padding(
                     padding: EdgeInsets.only(bottom: 2.h),
                     child: Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        onTap: isSending ? null : controller.sendReplyMessage,
+                        onTap: isBusy ? null : controller.sendReplyMessage,
                         borderRadius: BorderRadius.circular(22.r),
                         child: Container(
                           width: 44.r,
@@ -503,10 +518,10 @@ class _HelpdeskTicketViewState extends State<HelpdeskTicketView> {
                         ),
                       ),
                     ),
-                  );
-                }),
-              ],
-            ),
+                  ),
+                ],
+              );
+            }),
           ],
         ),
       ),
@@ -515,55 +530,66 @@ class _HelpdeskTicketViewState extends State<HelpdeskTicketView> {
 
   void _confirmCancelTicket(BuildContext context, String ticketId) {
     Get.dialog(
-      Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16.r),
-        ),
-        backgroundColor: AppColors.cardBackground,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 20.h),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CustomStateView(
-                icon: Icons.cancel_outlined,
-                iconColor: AppColors.error,
-                iconBackgroundColor: AppColors.error.withValues(alpha: 0.1),
-                title: 'Cancel Ticket',
-                message:
-                    'Are you sure you want to withdraw and cancel this ticket?',
-                padding: EdgeInsets.zero,
-              ),
-              AppSpaces.vSpace20,
-              Row(
+      Obx(() {
+        final isCancelling = controller.isCancelling.value;
+
+        return PopScope(
+          canPop: !isCancelling,
+          child: Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16.r),
+            ),
+            backgroundColor: AppColors.cardBackground,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 20.h),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: CustomButton(
-                      text: 'No, Keep',
-                      isOutlined: true,
-                      borderColor: AppColors.borderColor,
-                      textColor: AppColors.subTextColor,
-                      height: 40.h,
-                      borderRadius: 10.r,
-                      onPressed: () => Get.back(),
-                    ),
+                  CustomStateView(
+                    icon: Icons.cancel_outlined,
+                    iconColor: AppColors.error,
+                    iconBackgroundColor: AppColors.error.withValues(alpha: 0.1),
+                    title: 'Cancel Ticket',
+                    message:
+                        'Are you sure you want to withdraw and cancel this ticket?',
+                    padding: EdgeInsets.zero,
                   ),
-                  AppSpaces.hSpace12,
-                  Expanded(
-                    child: CustomButton(
-                      text: 'Yes, Cancel',
-                      isGradient: true,
-                      height: 40.h,
-                      borderRadius: 10.r,
-                      onPressed: () => controller.cancelTicket(ticketId),
-                    ),
+                  AppSpaces.vSpace20,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: CustomButton(
+                          text: 'No, Keep',
+                          isOutlined: true,
+                          borderColor: AppColors.borderColor,
+                          textColor: AppColors.subTextColor,
+                          height: 40.h,
+                          borderRadius: 10.r,
+                          onPressed: isCancelling ? null : () => Get.back(),
+                        ),
+                      ),
+                      AppSpaces.hSpace12,
+                      Expanded(
+                        child: CustomButton(
+                          text: isCancelling ? 'Cancelling...' : 'Yes, Cancel',
+                          isGradient: true,
+                          isLoading: isCancelling,
+                          height: 40.h,
+                          borderRadius: 10.r,
+                          onPressed: isCancelling
+                              ? null
+                              : () => controller.cancelTicket(ticketId),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      }),
+      barrierDismissible: false,
     );
   }
 

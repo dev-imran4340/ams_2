@@ -110,7 +110,16 @@ class ExceptionHandler {
     final isClientEx = error is http.ClientException ||
         errorText.contains('clientexception');
 
-    if (error is ApiException) {
+    final String rawDebugDetails = error?.toString() ?? 'Unknown error';
+
+    // Only trust an existing ApiException as user-facing if it already carries
+    // a known errorCode/statusCode and doesn't wrap raw socket/client jargon.
+    final bool isPreclassifiedApiEx = error is ApiException &&
+        (error.errorCode != null || error.statusCode != null) &&
+        !isSocketOrNetwork &&
+        !isClientEx;
+
+    if (isPreclassifiedApiEx) {
       apiException = error;
     } else if (isSocketOrNetwork) {
       apiException = ApiException(
@@ -138,15 +147,26 @@ class ExceptionHandler {
         errorCode: 'FORMAT_EXCEPTION',
       );
     } else if (error is ApiException) {
-      apiException = error;
+      // Unclassified ApiException (e.g. repo-wrapped "Failed to ...: $e")
+      // Keep friendly message if it's already clean; strip raw technical prefixes.
+      final cleaned = error.message
+          .replaceFirst(RegExp(r'^Failed to [^:]+:\s*', caseSensitive: false), '')
+          .trim();
+      apiException = ApiException(
+        message: cleaned.isNotEmpty ? cleaned : 'Something went wrong. Please try again.',
+        statusCode: error.statusCode,
+        errorCode: error.errorCode,
+        validationErrors: error.validationErrors,
+        retryAfterSeconds: error.retryAfterSeconds,
+      );
     } else {
       apiException = ApiException(
-        message: error?.toString() ?? 'An unexpected error occurred.',
+        message: 'Something went wrong. Please try again.',
         errorCode: 'UNKNOWN_ERROR',
       );
     }
 
-    // Mandatory Origin Tagging & Tracer Logging in kDebugMode
+    // Mandatory Origin Tagging & Tracer Logging in kDebugMode (full dev details)
     if (kDebugMode) {
       final buffer = StringBuffer();
       buffer.writeln('\n🚨 ==================== [EXCEPTION TRACER] ====================');
@@ -160,7 +180,7 @@ class ExceptionHandler {
       if (apiException.retryAfterSeconds != null) {
         buffer.writeln('⏳ RETRY AFTER    : ${apiException.retryAfterSeconds}s');
       }
-      buffer.writeln('❌ ERROR DETAILS   : ${apiException.message}');
+      buffer.writeln('❌ ERROR DETAILS   : $rawDebugDetails');
       if (apiException.validationErrors != null) {
         buffer.writeln('📋 VALIDATION MAP : ${apiException.validationErrors}');
       }

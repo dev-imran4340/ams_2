@@ -17,11 +17,13 @@ class NetworkConnectivityService {
   NetworkConnectivityService._();
 
   static DateTime? _lastSuccessAt;
+  static Future<bool>? _inFlightCheck;
   static const Duration _cacheDuration = Duration(seconds: 30);
 
   /// Clears any cached positive result (e.g. immediately after an API failure/timeout).
   static void invalidateCache() {
     _lastSuccessAt = null;
+    _inFlightCheck = null;
   }
 
   /// Returns true only if the device has actual, working packet-flow internet access.
@@ -32,6 +34,23 @@ class NetworkConnectivityService {
       return true;
     }
 
+    // 2. Deduplicate concurrent startup / burst checks into a single probe
+    if (_inFlightCheck != null) {
+      return await _inFlightCheck!;
+    }
+
+    final checkFuture = _runConnectivityCheck();
+    _inFlightCheck = checkFuture;
+    try {
+      return await checkFuture;
+    } finally {
+      if (identical(_inFlightCheck, checkFuture)) {
+        _inFlightCheck = null;
+      }
+    }
+  }
+
+  static Future<bool> _runConnectivityCheck() async {
     final isConnected = await _checkRealConnectivity();
     if (isConnected) {
       _lastSuccessAt = DateTime.now();
@@ -42,13 +61,14 @@ class NetworkConnectivityService {
   }
 
   static Future<bool> _checkRealConnectivity() async {
-    // Step 0: Fast hardware check with connectivity_plus
+    // Step 0: Fast hardware check with connectivity_plus.
+    // Note: On iOS cold start / hot restart, NWPathMonitor may momentarily report
+    // [ConnectivityResult.none] before its initial path callback fires.
+    // Do NOT short-circuit to false here — fall through to DNS + HTTPS probes,
+    // which fail fast (<25ms SocketException) when genuinely offline and succeed
+    // immediately when the network is actually up.
     try {
-      final connectivityResults = await Connectivity().checkConnectivity();
-      if (connectivityResults.contains(ConnectivityResult.none) ||
-          connectivityResults.isEmpty) {
-        return false;
-      }
+      await Connectivity().checkConnectivity();
     } catch (_) {
       // Continue to socket probe on platform error
     }

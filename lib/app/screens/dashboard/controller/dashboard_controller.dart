@@ -20,6 +20,7 @@ import '../view/components/selfie_punch_sheet.dart';
 import '../../main_shell/controller/session_me_controller.dart';
 import '../../verification/face_recognition/repo/face_recognition_repo.dart';
 import '../../../services/location_service.dart';
+import '../../settings/controller/settings_controller.dart';
 
 class DashboardController extends GetxController {
   final DashboardRepo repo;
@@ -847,12 +848,64 @@ class DashboardController extends GetxController {
     }
 
     try {
+      final locService = LocationService();
+
+      // If user turned off Location in Settings, prompt them to re-enable it dynamically
+      if (!AppPreferences.isLocationEnabled) {
+        final confirmed = await _showLocationDialog(
+          title: 'Location is Disabled',
+          message:
+              'Location is turned off in your app Settings. Enable Location to verify your attendance and continue.',
+          buttonText: 'Enable Location',
+          icon: Icons.location_off_rounded,
+        );
+        if (!confirmed) {
+          return null;
+        }
+
+        final status = await locService.checkStatus();
+        if (status == LocationResultStatus.success) {
+          await AppPreferences.setLocationEnabled(true);
+          if (Get.isRegistered<SettingsController>()) {
+            Get.find<SettingsController>().syncLocationState();
+          }
+        } else if (status == LocationResultStatus.serviceDisabled) {
+          final open = await _showLocationDialog(
+            title: 'Enable Location Services',
+            message:
+                'Device GPS is turned off. Please turn on Location Services (GPS) on your device.',
+            buttonText: 'Open Settings',
+            icon: Icons.location_off_rounded,
+          );
+          if (open) await locService.openLocationSettings();
+          return null;
+        } else if (status == LocationResultStatus.permissionDeniedForever ||
+            status == LocationResultStatus.preciseRequired) {
+          final open = await _showLocationDialog(
+            title: 'Location Permission Required',
+            message: status == LocationResultStatus.preciseRequired
+                ? 'Company policy requires accurate GPS. Please turn on "Use precise location" in App Settings.'
+                : 'Location access is permanently disabled for AMS 2. Please allow "While Using App" in App Settings.',
+            buttonText: 'App Settings',
+            icon: Icons.security_rounded,
+          );
+          if (open) await locService.openAppSettings();
+          return null;
+        } else {
+          CustomSnackbar.showError(
+            title: 'Permission Denied',
+            message:
+                'Location permission is required to verify your attendance within office geofence.',
+          );
+          return null;
+        }
+      }
+
       if (kDebugMode) {
         debugPrint(
           '>>> [DashboardController -> _acquireLocationIfRequired()] Requesting LocationService.getCurrentLocation()...',
         );
       }
-      final locService = LocationService();
       final result = await locService.getCurrentLocation();
 
       if (kDebugMode) {

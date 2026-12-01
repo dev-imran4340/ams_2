@@ -11,6 +11,7 @@ import '../../../core/widgets/custom_telemetry_strip.dart';
 import '../../../core/widgets/employee_ambient_header.dart';
 import '../../../core/widgets/network_boundary_wrapper.dart';
 import '../controller/helpdesk_controller.dart';
+import '../model/helpdesk_model.dart';
 import 'components/create_helpdesk_ticket_bottom_sheet.dart';
 import 'components/helpdesk_ticket_card.dart';
 
@@ -55,43 +56,56 @@ class HelpdeskView extends GetView<HelpdeskController> {
                       onRefresh: () =>
                           controller.loadInitialData(isRefresh: true),
                       color: AppColors.secondary,
-                      child: SingleChildScrollView(
-                        controller: controller.scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 14.w,
-                          vertical: 4.h,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Component 1: Telemetry Strip (Total, Open, In Progress, Resolved)
-                            _buildTelemetryStrip(),
+                      child: Obx(() {
+                        final isLoading = controller.isLoading.value;
+                        final hasError = controller.hasError.value;
+                        final list = controller.filteredTickets;
 
-                      AppSpaces.vSpace14,
+                        return CustomScrollView(
+                          controller: controller.scrollController,
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          slivers: [
+                            SliverPadding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 14.w,
+                                vertical: 4.h,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Component 1: Telemetry Strip (Total, Open, In Progress, Resolved)
+                                    _buildTelemetryStrip(),
 
-                      // Component 2: Category Filter Chips
-                      _buildCategoryChips(),
+                                    AppSpaces.vSpace14,
 
-                      AppSpaces.vSpace16,
+                                    // Component 2: Category Filter Chips
+                                    _buildCategoryChips(),
 
-                      // Section Header with Dynamic Background Contrast Adaptation
-                      _buildSectionHeader(),
+                                    AppSpaces.vSpace16,
 
-                      AppSpaces.vSpace10,
+                                    // Section Header with Dynamic Background Contrast Adaptation
+                                    _buildSectionHeader(),
 
-                      // Component 3: Tickets List or Centered States
-                      _buildTicketsList(),
+                                    AppSpaces.vSpace10,
+                                  ],
+                                ),
+                              ),
+                            ),
 
-                      // Safe bottom clearance
-                      SizedBox(height: 80.h),
-                    ],
+                            // Component 3: Tickets List or Exact-Centered Loading/Error/Empty States
+                            ..._buildTicketsSlivers(
+                              isLoading: isLoading,
+                              hasError: hasError,
+                              list: list,
+                            ),
+                          ],
+                        );
+                      }),
+                    ),
                   ),
-                ),
-              ),
-            ),
                   ],
                 ),
             ),
@@ -274,52 +288,79 @@ class HelpdeskView extends GetView<HelpdeskController> {
     });
   }
 
-  Widget _buildTicketsList() {
-    return Obx(() {
-      if (controller.isLoading.value) {
-        return Container(
-          padding: EdgeInsets.symmetric(vertical: 40.h),
+  List<Widget> _buildTicketsSlivers({
+    required bool isLoading,
+    required bool hasError,
+    required List<HelpdeskTicketModel> list,
+  }) {
+    if (isLoading) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
           child: Center(
             child: CircularProgressIndicator(
               color: AppColors.secondary,
               strokeWidth: 2.5.w,
             ),
           ),
-        );
-      }
+        ),
+      ];
+    }
 
-      final list = controller.filteredTickets;
-
-      if (list.isEmpty) {
-        final isFilterActive = controller.selectedFilter.value != 'all' ||
-            controller.selectedCategoryFilter.value != 'All';
-        return Center(
-          child: CustomStateView.empty(
-            icon: Icons.confirmation_number_outlined,
-            title: isFilterActive
-                ? 'No Tickets Found'
-                : 'No Helpdesk Tickets',
-            message: isFilterActive
-                ? 'No tickets match the selected status or category filter.'
-                : 'You have not submitted any helpdesk inquiries yet. Tap "+ Open Ticket" to submit one.',
-            padding: EdgeInsets.symmetric(vertical: 36.h),
+    if (hasError && list.isEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: CustomStateView.error(
+              title: 'Failed to Load Tickets',
+              message: controller.errorMessage.value.isNotEmpty
+                  ? controller.errorMessage.value
+                  : 'Unable to fetch HR helpdesk tickets. Please try again.',
+              onRetry: () => controller.loadInitialData(isRefresh: true),
+            ),
           ),
-        );
-      }
+        ),
+      ];
+    }
 
-      return ListView.separated(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: list.length,
-        separatorBuilder: (_, _) => AppSpaces.vSpace12,
-        itemBuilder: (context, index) {
-          final ticket = list[index];
-          return HelpdeskTicketCard(
-            key: ValueKey(ticket.id),
-            ticket: ticket,
-          );
-        },
-      );
-    });
+    if (list.isEmpty) {
+      final isFilterActive = controller.selectedFilter.value != 'all' ||
+          controller.selectedCategoryFilter.value != 'All';
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: CustomStateView.empty(
+              icon: Icons.confirmation_number_outlined,
+              title: isFilterActive
+                  ? 'No Tickets Found'
+                  : 'No Helpdesk Tickets',
+              message: isFilterActive
+                  ? 'No tickets match the selected status or category filter.'
+                  : 'You have not submitted any helpdesk inquiries yet. Tap "+ Open Ticket" to submit one.',
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: 14.w),
+        sliver: SliverList.separated(
+          itemCount: list.length,
+          separatorBuilder: (_, _) => AppSpaces.vSpace12,
+          itemBuilder: (context, index) {
+            final ticket = list[index];
+            return HelpdeskTicketCard(
+              key: ValueKey(ticket.id),
+              ticket: ticket,
+            );
+          },
+        ),
+      ),
+      SliverToBoxAdapter(child: SizedBox(height: 80.h)),
+    ];
   }
 }

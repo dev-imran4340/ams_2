@@ -112,8 +112,12 @@ class PushNotificationService {
       // 6. Check for Terminated App Launch via Push Notification Tap
       await _checkInitialMessage();
 
-      // 7. Register Initial FCM Device Token (Asynchronous background task)
-      registerDevicePushToken();
+      // 7. Register Initial FCM Device Token only if notifications are enabled
+      if (AppPreferences.isNotificationsEnabled) {
+        registerDevicePushToken();
+      } else {
+        Get.log('🔕 [$originTag] Notifications disabled in Settings; skipping push token registration.');
+      }
     } catch (e) {
       Get.log('❌ [$originTag] Error initializing push notifications: $e');
     }
@@ -180,10 +184,11 @@ class PushNotificationService {
       // On iOS, explicitly configure foreground notification presentation options
       // so that Apple's native heads-up banner and sound play even when app is open
       if (Platform.isIOS) {
+        final enabled = AppPreferences.isNotificationsEnabled;
         await messaging.setForegroundNotificationPresentationOptions(
-          alert: true,
-          badge: true,
-          sound: true,
+          alert: enabled,
+          badge: enabled,
+          sound: enabled,
         );
       }
 
@@ -204,6 +209,10 @@ class PushNotificationService {
   /// Listens for foreground push messages and presents a heads-up local banner
   void _setupForegroundListener() {
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      if (!AppPreferences.isNotificationsEnabled) {
+        Get.log('🔕 [$_tag / Foreground] Notification suppressed (disabled in Settings).');
+        return;
+      }
       Get.log(
         '🔔 [$_tag / Foreground -> onMessage] Received foreground push notification\n'
         'Title: ${message.notification?.title}\n'
@@ -293,6 +302,7 @@ class PushNotificationService {
   Future<void> registerDevicePushToken({String? token}) async {
     const originTag = '$_tag -> registerDevicePushToken()';
     if (!_isFirebaseInitialized) return;
+    if (!AppPreferences.isNotificationsEnabled) return;
     if (_isRegisteringToken && token == null) return;
     _isRegisteringToken = true;
 
@@ -417,6 +427,32 @@ class PushNotificationService {
       }
     } else {
       Get.log('ℹ️ [$originTag] Token saved locally; will register with backend upon login.');
+    }
+  }
+
+  /// Enables or disables notifications dynamically from Settings.
+  Future<void> setNotificationsEnabled(bool enabled) async {
+    await AppPreferences.setNotificationsEnabled(enabled);
+
+    if (Platform.isIOS && _isFirebaseInitialized) {
+      try {
+        await FirebaseMessaging.instance
+            .setForegroundNotificationPresentationOptions(
+          alert: enabled,
+          badge: enabled,
+          sound: enabled,
+        );
+      } catch (_) {}
+    }
+
+    if (enabled) {
+      await requestPermissions();
+      await registerDevicePushToken();
+    } else {
+      try {
+        await _localNotifications.cancelAll();
+      } catch (_) {}
+      await unregisterDevicePushToken();
     }
   }
 

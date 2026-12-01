@@ -50,6 +50,8 @@ class AppPreferences {
   static const String _keySavedLoginIdentifier = 'saved_login_identifier';
   static const String _keyIsCompanyMode = 'is_company_mode';
   static const String _keyHasSeenOnboarding = 'has_seen_onboarding';
+  static const String _keyNotificationsEnabled = 'app_notifications_enabled';
+  static const String _keyLocationEnabled = 'app_location_enabled';
 
   // In-memory cache for remembered credentials
   static Map<String, dynamic>? _cachedRememberedCredentials;
@@ -802,6 +804,24 @@ class AppPreferences {
   /// Persists whether the user has seen the onboarding flow
   static Future<void> setHasSeenOnboarding(bool val) async {
     await _box.write(_keyHasSeenOnboarding, val);
+  }
+
+  /// Returns true if in-app & push notifications are enabled (default: true)
+  static bool get isNotificationsEnabled =>
+      _box.read<bool>(_keyNotificationsEnabled) ?? true;
+
+  /// Persists the user's notification toggle preference
+  static Future<void> setNotificationsEnabled(bool val) async {
+    await _box.write(_keyNotificationsEnabled, val);
+  }
+
+  /// Returns true if location usage for attendance is enabled in Settings (default: true)
+  static bool get isLocationEnabled =>
+      _box.read<bool>(_keyLocationEnabled) ?? true;
+
+  /// Persists the user's location toggle preference
+  static Future<void> setLocationEnabled(bool val) async {
+    await _box.write(_keyLocationEnabled, val);
   }
 
   // --- Clear / Reset ---
