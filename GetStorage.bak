@@ -1,1 +1,1 @@
-{"cached_device_name":"Pixel 8 – Android 15","cached_device_id":"test_device_uuid_123","modules":["attendance","leave"],"permissions":{"attendance.view":["own"]},"user":{"id":"01my_own_user_id"},"is_logged_in":false,"remember_me":false}
+{"auth_token":"valid_token","is_logged_in":true,"server_paid_modules":["core","payroll"],"server_permissions_map":{"training.view":["own"]}}

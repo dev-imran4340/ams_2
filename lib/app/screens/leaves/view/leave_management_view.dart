@@ -285,8 +285,9 @@ class LeaveManagementView extends GetView<LeaveController> {
 
             // 3. Screen-Level Cancelling Indicator Overlay
             Obx(() {
-              if (!controller.isCancelling.value)
+              if (!controller.isCancelling.value) {
                 return const SizedBox.shrink();
+              }
 
               return Positioned.fill(
                 child: Container(
