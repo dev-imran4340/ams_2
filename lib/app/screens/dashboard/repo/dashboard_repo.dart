@@ -12,6 +12,12 @@ import '../model/dashboard_model.dart';
 
 class DashboardRepo {
   static const String _tag = 'DashboardRepo / DashboardScreen';
+  int? _cachedShiftBreakMinutes;
+  String? _cachedShiftBreakDate;
+  String? _cachedShiftBreakUserKey;
+
+  String get _currentUserKey =>
+      AppPreferences.userId ?? AppPreferences.token ?? '';
 
   /// Fetches live today attendance state and monthly summary in parallel.
   /// Strict Invariant: Returns null on complete failure. ZERO fallback or dummy data injection.
@@ -90,7 +96,31 @@ class DashboardRepo {
 
       if (response != null && response is Map && response['data'] != null) {
         final data = Map<String, dynamic>.from(response['data'] as Map);
-        final model = TodayAttendanceModel.fromApiJson(data);
+        TodayAttendanceModel model = TodayAttendanceModel.fromApiJson(data);
+
+        // Hydrate shift allowed break minutes from /me/schedule if not included in /me/attendance/today
+        final stateDate = data['state'] is Map ? data['state']['date']?.toString() : null;
+        final userKey = _currentUserKey;
+        if (_cachedShiftBreakUserKey != userKey) {
+          _cachedShiftBreakMinutes = null;
+          _cachedShiftBreakDate = null;
+          _cachedShiftBreakUserKey = userKey;
+        }
+        if (model.shift?.breakMinutes != null) {
+          _cachedShiftBreakMinutes = model.shift!.breakMinutes;
+          _cachedShiftBreakDate = stateDate;
+        } else {
+          final todayAllowedBreak = await _fetchTodayShiftBreakMinutes(date: stateDate);
+          if (todayAllowedBreak != null) {
+            _cachedShiftBreakMinutes = todayAllowedBreak;
+            _cachedShiftBreakDate = stateDate;
+            model = model.copyWith(shiftAllowedBreakMinutes: todayAllowedBreak);
+          } else if (_cachedShiftBreakMinutes != null &&
+              _cachedShiftBreakUserKey == userKey &&
+              _cachedShiftBreakDate == stateDate) {
+            model = model.copyWith(shiftAllowedBreakMinutes: _cachedShiftBreakMinutes);
+          }
+        }
 
         // Cache live state for offline / shell reference
         await AppPreferences.setTodayAttendance(model.toJson());
@@ -105,6 +135,75 @@ class DashboardRepo {
         ApiException(message: 'Today attendance fetch failed: $e'),
         tag: '$_tag -> fetchTodayAttendance() [${stackTrace.toString().split('\n').first}]',
       );
+    }
+    return null;
+  }
+
+  Future<TodayAttendanceModel> _hydrateAllowedBreak(
+    TodayAttendanceModel model,
+    Map<String, dynamic> data,
+  ) async {
+    final userKey = _currentUserKey;
+    if (_cachedShiftBreakUserKey != userKey) {
+      _cachedShiftBreakMinutes = null;
+      _cachedShiftBreakDate = null;
+      _cachedShiftBreakUserKey = userKey;
+    }
+    if (model.shift?.breakMinutes != null) {
+      _cachedShiftBreakMinutes = model.shift!.breakMinutes;
+      return model;
+    }
+    final stateDate = data['state'] is Map ? data['state']['date']?.toString() : null;
+    if (_cachedShiftBreakMinutes != null &&
+        _cachedShiftBreakUserKey == userKey &&
+        (_cachedShiftBreakDate == null || stateDate == null || _cachedShiftBreakDate == stateDate)) {
+      return model.copyWith(shiftAllowedBreakMinutes: _cachedShiftBreakMinutes);
+    }
+    final fetched = await _fetchTodayShiftBreakMinutes(date: stateDate);
+    if (fetched != null) {
+      _cachedShiftBreakMinutes = fetched;
+      _cachedShiftBreakDate = stateDate;
+      _cachedShiftBreakUserKey = userKey;
+      return model.copyWith(shiftAllowedBreakMinutes: fetched);
+    }
+    return model;
+  }
+
+  /// Fetches today's shift break_minutes from GET /me/schedule (silently returns null if unavailable)
+  Future<int?> _fetchTodayShiftBreakMinutes({String? date}) async {
+    try {
+      final now = DateTime.now();
+      final targetDate = (date != null && date.isNotEmpty)
+          ? date
+          : '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+      final response = await ApiClient.request(
+        endpoint: ApiEndpoints.meSchedule,
+        method: HttpMethod.get,
+        queryParameters: {'from': targetDate, 'to': targetDate},
+        tag: '$_tag -> _fetchTodayShiftBreakMinutes()',
+        showToastOnError: false,
+      );
+
+      if (response != null && response is Map && response['data'] is List) {
+        final list = response['data'] as List;
+        if (list.isNotEmpty && list.first is Map) {
+          final dayMap = Map<String, dynamic>.from(list.first as Map);
+          if (dayMap['shift'] is Map) {
+            final shiftMap = Map<String, dynamic>.from(dayMap['shift'] as Map);
+            final shiftBreak = (shiftMap['break_minutes'] as num?)?.toInt();
+            if (shiftBreak != null && shiftBreak > 0) {
+              return shiftBreak;
+            }
+          }
+          final dayBreak = (dayMap['break_minutes'] as num?)?.toInt();
+          if (dayBreak != null && dayBreak > 0) {
+            return dayBreak;
+          }
+        }
+      }
+    } catch (_) {
+      // Silently ignore; TodayAttendanceModel.allowedBreakMinutes falls back to span - plannedMinutes
     }
     return null;
   }
@@ -202,7 +301,7 @@ class DashboardRepo {
 
         if (response != null && response is Map && response['data'] != null) {
           final data = Map<String, dynamic>.from(response['data'] as Map);
-          return TodayAttendanceModel.fromApiJson(data);
+          return await _hydrateAllowedBreak(TodayAttendanceModel.fromApiJson(data), data);
         }
 
         return await fetchTodayAttendance();
@@ -241,7 +340,7 @@ class DashboardRepo {
 
       if (response != null && response is Map && response['data'] != null) {
         final data = Map<String, dynamic>.from(response['data'] as Map);
-        return TodayAttendanceModel.fromApiJson(data);
+        return await _hydrateAllowedBreak(TodayAttendanceModel.fromApiJson(data), data);
       }
 
       // If response body doesn't return updated day state, re-fetch live state

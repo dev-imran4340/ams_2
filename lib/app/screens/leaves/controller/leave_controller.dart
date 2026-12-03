@@ -41,6 +41,10 @@ class LeaveController extends GetxController {
   // Active filter for Leave Applications list ('all', 'pending', 'approved', 'rejected')
   final RxString selectedLeaveFilter = 'all'.obs;
 
+  // Active Year Filter (defaults to current year; drives balances & applications list)
+  final RxInt selectedYear = DateTime.now().year.obs;
+  final RxBool isYearLoading = false.obs;
+
   // Form State for Leave Application Modal
   final Rxn<LeaveTypeModel> selectedLeaveTypeModel = Rxn<LeaveTypeModel>();
   final RxString selectedLeaveType = 'Casual Leave'.obs;
@@ -86,6 +90,14 @@ class LeaveController extends GetxController {
     return diff > 0 ? diff : 0;
   }
 
+  /// Whether a supporting document is required by the selected leave type & duration
+  bool get isAttachmentRequired {
+    final type = selectedLeaveTypeModel.value;
+    return type != null &&
+        type.attachmentAfterDays > 0 &&
+        calculatedDays > type.attachmentAfterDays;
+  }
+
   @override
   void onInit() {
     super.onInit();
@@ -101,13 +113,61 @@ class LeaveController extends GetxController {
     loadLeaveData();
   }
 
-  /// Returns leave applications matching the currently selected status filter
+  /// Returns leave applications matching the currently selected year and status filter
   List<LeaveRequestItemModel> get filteredLeaveRequests {
     final filter = selectedLeaveFilter.value.toLowerCase().trim();
-    if (filter == 'all') return leaveRequests;
-    return leaveRequests
-        .where((e) => e.status.toLowerCase().trim() == filter)
-        .toList();
+    final year = selectedYear.value;
+    return leaveRequests.where((e) {
+      final reqYear = _extractYear(e.startsOn) ?? _extractYear(e.endsOn);
+      final matchesYear = reqYear == null || reqYear == year;
+      if (!matchesYear) return false;
+      if (filter == 'all') return true;
+      return e.status.toLowerCase().trim() == filter;
+    }).toList();
+  }
+
+  int? _extractYear(String dateStr) {
+    final trimmed = dateStr.trim();
+    if (trimmed.isEmpty) return null;
+    final parsed = DateTime.tryParse(trimmed);
+    if (parsed != null) return parsed.year;
+    final match = RegExp(r'\b(19|20)\d{2}\b').firstMatch(trimmed);
+    if (match != null) return int.tryParse(match.group(0)!);
+    return null;
+  }
+
+  bool get canGoPreviousYear => selectedYear.value > 2000;
+  bool get canGoNextYear => selectedYear.value < DateTime.now().year + 1;
+
+  Future<void> changeYear(int delta) async {
+    if (isLoading.value || isYearLoading.value) return;
+    final nextYear = selectedYear.value + delta;
+    if (nextYear < 2000 || nextYear > DateTime.now().year + 1) return;
+    HapticFeedback.selectionClick();
+    selectedYear.value = nextYear;
+    await refreshForSelectedYear();
+  }
+
+  Future<void> refreshForSelectedYear() async {
+    if (targetEmployeeId.value.isNotEmpty || AppPreferences.isCompanyMode) {
+      return;
+    }
+    try {
+      isYearLoading.value = true;
+      final onDate = selectedYear.value == DateTime.now().year
+          ? null
+          : '${selectedYear.value}-06-01';
+      final results = await Future.wait([
+        repo.fetchLeaveBalances(onDate: onDate),
+        repo.fetchLeaveRequests(),
+      ]);
+      balances.assignAll(results[0] as List<LeaveBalanceModel>);
+      leaveRequests.assignAll(results[1] as List<LeaveRequestItemModel>);
+    } catch (_) {
+      // Errors handled silently in repo; keep existing data
+    } finally {
+      isYearLoading.value = false;
+    }
   }
 
   void setLeaveFilter(String filter) {
@@ -173,11 +233,23 @@ class LeaveController extends GetxController {
         }
 
         final isCompany = AppPreferences.isCompanyMode;
+        final onDate = selectedYear.value == DateTime.now().year
+            ? null
+            : '${selectedYear.value}-06-01';
         final results = await Future.wait([
           repo.fetchLeaveTypes(),
-          if (!isCompany) repo.fetchLeaveBalances() else Future.value(<LeaveBalanceModel>[]),
-          if (!isCompany) repo.fetchLeaveRequests() else Future.value(<LeaveRequestItemModel>[]),
-          if (canViewWhosOff) repo.fetchWhosOff() else Future.value(<WhosOffItemModel>[]),
+          if (!isCompany)
+            repo.fetchLeaveBalances(onDate: onDate)
+          else
+            Future.value(<LeaveBalanceModel>[]),
+          if (!isCompany)
+            repo.fetchLeaveRequests()
+          else
+            Future.value(<LeaveRequestItemModel>[]),
+          if (canViewWhosOff)
+            repo.fetchWhosOff()
+          else
+            Future.value(<WhosOffItemModel>[]),
         ]);
 
         final types = results[0] as List<LeaveTypeModel>;
@@ -457,6 +529,17 @@ class LeaveController extends GetxController {
     final start = startDate.value!;
     final end = endDate.value!;
 
+    if (isAttachmentRequired &&
+        (selectedAttachment.value == null ||
+            selectedAttachment.value!.trim().isEmpty)) {
+      CustomSnackbar.showError(
+        title: 'Document Required',
+        message:
+            'Please attach a supporting document for leaves exceeding ${type!.attachmentAfterDays} days.',
+      );
+      return;
+    }
+
     try {
       isSubmitting.value = true;
       HapticFeedback.mediumImpact();
@@ -472,7 +555,7 @@ class LeaveController extends GetxController {
 
       final success = await repo.submitLeaveApplication(
         payload,
-        filePath: selectedAttachment.value,
+        filePath: isAttachmentRequired ? selectedAttachment.value : null,
       );
 
       if (success) {

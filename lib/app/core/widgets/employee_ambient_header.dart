@@ -36,7 +36,8 @@ class EmployeeAmbientHeader extends StatelessWidget {
       height: effectiveHeight,
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: gradientColors ??
+          colors:
+              gradientColors ??
               const [
                 AppColors.liteSecondary,
                 AppColors.liteSecondary,

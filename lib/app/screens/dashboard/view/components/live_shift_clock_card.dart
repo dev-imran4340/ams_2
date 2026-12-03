@@ -559,10 +559,105 @@ class LiveShiftClockCard extends GetView<DashboardController> {
               top: 0,
               bottom: 0,
               child: Center(
-                child: _buildInlineBreakButton(
-                  today: today,
-                  isCheckedIn: isCheckedIn,
-                  isOnBreak: isOnBreak,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppSpaces.vSpace10,
+                    _buildInlineBreakButton(
+                      today: today,
+                      isCheckedIn: isCheckedIn,
+                      isOnBreak: isOnBreak,
+                    ),
+                    Obx(() {
+                      final usage = controller.breakUsageLabel.value;
+                      final extra = controller.extraBreakLabel.value;
+                      final exceeded = controller.isBreakExceeded.value;
+                      final progress = controller.breakProgress.value;
+                      if (usage.isEmpty && extra.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      final Color accentColor = exceeded
+                          ? AppColors.error
+                          : (isOnBreak
+                                ? AppColors.warning
+                                : AppColors.secondary);
+                      return ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: 92.w),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppSpaces.vSpace10,
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 7.w,
+                                vertical: 4.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(8.r),
+                                border: Border.all(
+                                  color: accentColor.withValues(alpha: 0.30),
+                                  width: 1.w,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (usage.isNotEmpty)
+                                    Text(
+                                      usage,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: AppTextStyles.text10.copyWith(
+                                        fontSize: 9.5.sp,
+                                        fontWeight: FontWeight.w700,
+                                        color: exceeded
+                                            ? AppColors.error
+                                            : AppColors.textColor,
+                                      ),
+                                    ),
+                                  if (usage.isNotEmpty) ...[
+                                    AppSpaces.vSpace4,
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(2.r),
+                                      child: SizedBox(
+                                        width: 64.w,
+                                        height: 2.5.h,
+                                        child: LinearProgressIndicator(
+                                          value: progress,
+                                          backgroundColor: AppColors.borderColor
+                                              .withValues(alpha: 0.45),
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                accentColor,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (exceeded && extra.isNotEmpty) ...[
+                                    AppSpaces.vSpace4,
+                                    Text(
+                                      extra,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: AppTextStyles.text10.copyWith(
+                                        fontSize: 9.sp,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.error,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
                 ),
               ),
             ),

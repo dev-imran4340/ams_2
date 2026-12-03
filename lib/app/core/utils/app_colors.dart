@@ -4,14 +4,22 @@ import 'package:get/get.dart';
 import '../theme/theme_controller.dart';
 
 class AppColors {
-  // Brand & Corporate Navy Primary
-  static const Color primary = Color(0xFF012B43); // Deep Corporate Navy
-  static const Color litePrimary = Color(0xFF99BBD6); // Soft Navy Tint
+  // Brand Primary
+  // static const Color primary = Color(0xFF012B43); //
+  // Deep Corporate Navy
+  static const Color primary = Color(0xFF4C0404);
+  // static const Color litePrimary = Color(0xFF99BBD6); // Soft Navy Tint
+  static const Color litePrimary = Color.fromARGB(255, 255, 174, 174);
+  // static const Color primary = Color(0xFFB91C1C);
 
   // Secondary & Accents
-  static const Color secondary = Color(0xFF0DA6A3);
-  static const Color liteSecondary = Color(0xFFB4E3E4);
-  static const Color accentNavy = Color(0xFF023E61);
+  // static const Color secondary = Color(0xFF0DA6A3);
+  static const Color secondary = Color(0xFFAF1E1E);
+  // static const Color liteSecondary = Color(0xFFB4E3E4);
+  static const Color liteSecondary = Color(0xFFF67F7F);
+  // static const Color secondary = Color(0xFF020618);
+
+  static const Color accentNavy = Color.fromARGB(192, 172, 2, 2);
 
   // Status & Attendance Accents
   static const Color success = Color(0xFF10B981); // On-time Green
@@ -24,8 +32,8 @@ class AppColors {
   // Hardware, ID Card & Executive Accents
   static const Color darkStripe = Color(0xFF1E293B);
   static const Color metallicGold = Color(0xFFD4AF37);
-  
-    static const Color metallicGoldDark = Color(0xFFB8860B);
+
+  static const Color metallicGoldDark = Color(0xFFB8860B);
   static const Color metallicGoldPath = Color(0xFF996515);
   static const Color deepNavyBase = Color(0xFF001524);
   static const Color kioskBackground = Color(0xFF011A29);
@@ -48,7 +56,7 @@ class AppColors {
   static const Color roseLight = Color(0xFFFFE4E6);
 
   // Attendance Specific Aliases
-  static const Color onTime = success;
+  static const Color onTime = liteSecondary;
   static const Color late = warning;
   static const Color absent = error;
 

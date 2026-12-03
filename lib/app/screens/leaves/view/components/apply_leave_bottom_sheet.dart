@@ -569,36 +569,31 @@ class ApplyLeaveBottomSheet extends GetView<LeaveController> {
                           );
                         }),
 
-                        AppSpaces.vSpace16,
-
-                        // Section 4: Supporting Document Attachment
+                        // Section 4: Supporting Document Attachment (Visible only when required)
                         Obx(() {
-                          final type = controller.selectedLeaveTypeModel.value;
-                          final isReq = (type != null &&
-                              type.attachmentAfterDays > 0 &&
-                              controller.calculatedDays > type.attachmentAfterDays);
+                          if (!controller.isAttachmentRequired) {
+                            return const SizedBox.shrink();
+                          }
 
-                          return Text(
-                            isReq
-                                ? 'Supporting Document (Mandatory > ${type.attachmentAfterDays} days)'
-                                : 'Supporting Document (Optional)',
-                            style: AppTextStyles.text12.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: isReq ? AppColors.error : AppColors.textColor,
-                            ),
-                          );
-                        }),
-                        AppSpaces.vSpace8,
-
-                        Obx(() {
+                          final type = controller.selectedLeaveTypeModel.value!;
                           final file = controller.selectedAttachment.value;
-                          final displayName = controller.selectedAttachmentName.value ??
+                          final displayName =
+                              controller.selectedAttachmentName.value ??
                               (file?.split('/').last);
                           final isAttached = file != null;
 
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              AppSpaces.vSpace16,
+                              Text(
+                                'Supporting Document (Required > ${type.attachmentAfterDays} days)',
+                                style: AppTextStyles.text12.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.error,
+                                ),
+                              ),
+                              AppSpaces.vSpace8,
                               if (isAttached)
                                 Container(
                                   padding: EdgeInsets.symmetric(
@@ -623,7 +618,8 @@ class ApplyLeaveBottomSheet extends GetView<LeaveController> {
                                           shape: BoxShape.circle,
                                         ),
                                         child: Icon(
-                                          displayName != null && displayName.toLowerCase().endsWith('.pdf')
+                                          displayName != null &&
+                                                  displayName.toLowerCase().endsWith('.pdf')
                                               ? Icons.picture_as_pdf_rounded
                                               : Icons.image_rounded,
                                           size: 18.sp,

@@ -150,6 +150,7 @@ class AttendanceShiftModel {
   final String starts;
   final String ends;
   final bool overnight;
+  final int? breakMinutes;
 
   const AttendanceShiftModel({
     required this.name,
@@ -157,6 +158,7 @@ class AttendanceShiftModel {
     required this.starts,
     required this.ends,
     required this.overnight,
+    this.breakMinutes,
   });
 
   factory AttendanceShiftModel.fromJson(Map<String, dynamic> json) {
@@ -166,6 +168,7 @@ class AttendanceShiftModel {
       starts: json['starts']?.toString() ?? '09:00',
       ends: json['ends']?.toString() ?? '17:00',
       overnight: json['overnight'] as bool? ?? false,
+      breakMinutes: (json['break_minutes'] as num?)?.toInt(),
     );
   }
 
@@ -175,6 +178,7 @@ class AttendanceShiftModel {
         'starts': starts,
         'ends': ends,
         'overnight': overnight,
+        if (breakMinutes != null) 'break_minutes': breakMinutes,
       };
 }
 
@@ -257,6 +261,7 @@ class TodayAttendanceModel {
 
   final bool usesBreaks;
   final int breakMinutes;
+  final int? shiftAllowedBreakMinutes;
   final List<String> flags;
   final String? dayType;
   final String? statusCode;
@@ -289,6 +294,7 @@ class TodayAttendanceModel {
     this.workedMinutes = 0,
     this.countedMinutes = 0,
     this.breakMinutes = 0,
+    this.shiftAllowedBreakMinutes,
     this.lateMinutes = 0,
     this.earlyOutMinutes = 0,
     this.shortMinutes = 0,
@@ -311,6 +317,45 @@ class TodayAttendanceModel {
   bool get isPositionRequired => requires?.isPositionRequired ?? false;
   bool get isPhotoRequired => requires?.isPhotoRequired ?? false;
   bool get isFaceRequired => requires?.isFaceMatchRequired ?? false;
+
+  /// Allowed break minutes for today's shift:
+  /// 1. Explicit `shift.breakMinutes` (when provided by API)
+  /// 2. Hydrated `shiftAllowedBreakMinutes` (from `/me/schedule`)
+  /// 3. Derived from `(shiftSpanMinutes - plannedMinutes)` when both are known
+  int get allowedBreakMinutes {
+    if (shift?.breakMinutes != null && shift!.breakMinutes! > 0) {
+      return shift!.breakMinutes!;
+    }
+    if (shiftAllowedBreakMinutes != null && shiftAllowedBreakMinutes! > 0) {
+      return shiftAllowedBreakMinutes!;
+    }
+    if (shift != null && plannedMinutes > 0) {
+      final startMins = _parseHhMmToMinutes(shift!.starts);
+      final endMins = _parseHhMmToMinutes(shift!.ends);
+      if (startMins != null && endMins != null) {
+        int span = endMins - startMins;
+        if (span <= 0 || shift!.overnight) {
+          span += 24 * 60;
+        }
+        if (span > plannedMinutes) {
+          return span - plannedMinutes;
+        }
+      }
+    }
+    if (breakMinutes > 0) {
+      return breakMinutes;
+    }
+    return 0;
+  }
+
+  static int? _parseHhMmToMinutes(String hhmm) {
+    final parts = hhmm.trim().split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0].trim());
+    final m = int.tryParse(parts[1].trim());
+    if (h == null || m == null) return null;
+    return h * 60 + m;
+  }
 
   String get plannedHoursFormatted {
     if (plannedMinutes <= 0) return '0h 00m';
@@ -398,6 +443,7 @@ class TodayAttendanceModel {
     int? workedMinutes,
     int? countedMinutes,
     int? breakMinutes,
+    int? shiftAllowedBreakMinutes,
     int? lateMinutes,
     int? earlyOutMinutes,
     int? shortMinutes,
@@ -435,6 +481,7 @@ class TodayAttendanceModel {
       workedMinutes: workedMinutes ?? this.workedMinutes,
       countedMinutes: countedMinutes ?? this.countedMinutes,
       breakMinutes: breakMinutes ?? this.breakMinutes,
+      shiftAllowedBreakMinutes: shiftAllowedBreakMinutes ?? this.shiftAllowedBreakMinutes,
       lateMinutes: lateMinutes ?? this.lateMinutes,
       earlyOutMinutes: earlyOutMinutes ?? this.earlyOutMinutes,
       shortMinutes: shortMinutes ?? this.shortMinutes,

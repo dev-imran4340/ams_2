@@ -160,13 +160,7 @@ class LeaveManagementView extends GetView<LeaveController> {
                                             ),
                                           ],
                                         ),
-                                        Text(
-                                          'Annual Quotas',
-                                          style: AppTextStyles.text10.copyWith(
-                                            color: AppColors.subTextColor,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
+                                        _buildYearStepperSlider(),
                                       ],
                                     ),
                                     AppSpaces.vSpace8,
@@ -241,7 +235,7 @@ class LeaveManagementView extends GetView<LeaveController> {
                                   child: CustomStateView.empty(
                                     title: 'No Leave Applications',
                                     message:
-                                        'No leave records found matching the "${controller.selectedLeaveFilter.value}" status.',
+                                        'No leave records found for ${controller.selectedYear.value} (${controller.selectedLeaveFilter.value}).',
                                     buttonText: 'Apply for Leave',
                                     onAction: () =>
                                         controller.openApplyLeaveModal(context),
@@ -379,6 +373,100 @@ class LeaveManagementView extends GetView<LeaveController> {
         }),
       ),
     );
+  }
+
+  /// Modern Year Stepper Slider (< 📅 2026 >) for filtering balances & applications by year
+  Widget _buildYearStepperSlider() {
+    return Obx(() {
+      final year = controller.selectedYear.value;
+      final isBusy = controller.isYearLoading.value || controller.isLoading.value;
+      final canPrev = !isBusy && controller.canGoPreviousYear;
+      final canNext = !isBusy && controller.canGoNextYear;
+
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.h),
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(20.r),
+          border: Border.all(
+            color: AppColors.borderColor,
+            width: 1.w,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.06),
+              blurRadius: 6.r,
+              offset: Offset(0, 2.h),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: canPrev ? () => controller.changeYear(-1) : null,
+              borderRadius: BorderRadius.circular(14.r),
+              child: Padding(
+                padding: EdgeInsets.all(4.r),
+                child: Icon(
+                  Icons.chevron_left_rounded,
+                  size: 18.sp,
+                  color: canPrev
+                      ? AppColors.primary
+                      : AppColors.subTextColor.withValues(alpha: 0.35),
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 6.w),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (controller.isYearLoading.value)
+                    SizedBox(
+                      width: 12.r,
+                      height: 12.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.8.w,
+                        color: AppColors.secondary,
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.calendar_today_rounded,
+                      size: 12.sp,
+                      color: AppColors.secondary,
+                    ),
+                  AppSpaces.hSpace4,
+                  Text(
+                    '$year',
+                    style: AppTextStyles.text10.copyWith(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            InkWell(
+              onTap: canNext ? () => controller.changeYear(1) : null,
+              borderRadius: BorderRadius.circular(14.r),
+              child: Padding(
+                padding: EdgeInsets.all(4.r),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18.sp,
+                  color: canNext
+                      ? AppColors.primary
+                      : AppColors.subTextColor.withValues(alpha: 0.35),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   /// Status filter pills row (All, Pending, Approved, Rejected)

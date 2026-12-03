@@ -46,6 +46,10 @@ class DashboardController extends GetxController {
   final RxString elapsedBreakHoursMinutes = '00:00'.obs;
   final RxString elapsedBreakSeconds = '00'.obs;
   final RxString pausedWorkDuration = '0h 00m'.obs;
+  final RxString breakUsageLabel = ''.obs;
+  final RxString extraBreakLabel = ''.obs;
+  final RxBool isBreakExceeded = false.obs;
+  final RxDouble breakProgress = 0.0.obs;
 
   // Active Live Running Clock Timer
   Timer? _clockTimer;
@@ -287,30 +291,69 @@ class DashboardController extends GetxController {
             totalBreakSeconds += now.difference(breakStart).inSeconds;
           }
         }
-        if (today.breakMinutes * 60 > totalBreakSeconds + 120) {
-          return (today.breakMinutes * 60) + (totalBreakSeconds % 60);
-        }
         return totalBreakSeconds;
       }
     }
 
-    // 2. Direct Fallback Strategy: If segments array is not provided
-    final int baseBreakSeconds = today.breakMinutes * 60;
-    if (today.isOnBreak) {
+    // 2. Fallback Strategy: Calculate from today.breaks list (when segments array has no break segments)
+    int totalBreakSeconds = 0;
+    bool hasOngoingBreakInList = false;
+
+    if (today.breaks.isNotEmpty) {
+      for (int i = 0; i < today.breaks.length; i++) {
+        final b = today.breaks[i];
+        DateTime? bStart;
+        DateTime? bEnd;
+        int mins = 0;
+        bool isOpen = false;
+
+        if (b is Map) {
+          bStart = parseFlexibleDateTime(b['starts_at']) ?? parseFlexibleDateTime(b['starts']);
+          bEnd = parseFlexibleDateTime(b['ends_at']) ?? parseFlexibleDateTime(b['ends']);
+          mins = (b['minutes'] as num?)?.toInt() ?? 0;
+          final rawEnds = b['ends']?.toString();
+          isOpen = bEnd == null && (rawEnds == null || rawEnds.isEmpty || rawEnds == '--:--');
+        }
+
+        if (isOpen && today.isOnBreak) {
+          hasOngoingBreakInList = true;
+          bEnd = now;
+        }
+
+        if (bStart != null && bEnd != null && bEnd.isAfter(bStart)) {
+          totalBreakSeconds += bEnd.difference(bStart).inSeconds;
+        } else if (mins > 0) {
+          totalBreakSeconds += mins * 60;
+        }
+      }
+    }
+
+    if (today.isOnBreak && !hasOngoingBreakInList) {
       final breakStart = today.breakStartDateTime ??
           (today.breakSince != null ? _parseTimeToday(today.breakSince!) : null) ??
           today.checkInDateTime;
       if (breakStart != null && now.isAfter(breakStart)) {
-        final diff = now.difference(breakStart).inSeconds;
-        return baseBreakSeconds + diff;
+        totalBreakSeconds += now.difference(breakStart).inSeconds;
       }
-      return baseBreakSeconds;
     }
-    return baseBreakSeconds;
+
+    return totalBreakSeconds;
   }
 
   DateTime? _parseTimeToday(String timeStr) {
     return parseFlexibleDateTime(timeStr);
+  }
+
+  String _formatCompactDuration(int totalSeconds) {
+    if (totalSeconds <= 0) return '0m';
+    if (totalSeconds < 60) return '${totalSeconds}s';
+    final int totalMins = totalSeconds ~/ 60;
+    final int h = totalMins ~/ 60;
+    final int m = totalMins % 60;
+    if (h > 0) {
+      return m > 0 ? '${h}h ${m}m' : '${h}h';
+    }
+    return '${m}m';
   }
 
   /// Calculates and updates active shift elapsed time if checked in
@@ -327,11 +370,43 @@ class DashboardController extends GetxController {
       elapsedBreakHoursMinutes.value = '00:00';
       elapsedBreakSeconds.value = '00';
       pausedWorkDuration.value = '0h 00m';
+      breakUsageLabel.value = '';
+      extraBreakLabel.value = '';
+      isBreakExceeded.value = false;
+      breakProgress.value = 0.0;
       return;
     }
 
-    final int workSeconds = _calculateShiftWorkedSeconds(today);
+    final int netWorkSeconds = _calculateShiftWorkedSeconds(today);
     final int breakSeconds = _calculateShiftBreakSeconds(today);
+    final int allowedBreakSeconds = today.allowedBreakMinutes * 60;
+
+    // Include allowed break in the shift timer; any extra break beyond allowed is NOT added
+    final int includedBreakSeconds = math.min(breakSeconds, allowedBreakSeconds);
+    final int workSeconds = netWorkSeconds + includedBreakSeconds;
+
+    // Update Break Usage & Extra Break status observables for the UI under the break icon
+    final String usedStr = _formatCompactDuration(breakSeconds);
+    if (allowedBreakSeconds > 0) {
+      final String allowedStr = _formatCompactDuration(allowedBreakSeconds);
+      breakUsageLabel.value = '$usedStr of $allowedStr';
+      breakProgress.value = (breakSeconds / allowedBreakSeconds).clamp(0.0, 1.0);
+    } else if (breakSeconds > 0) {
+      breakUsageLabel.value = '$usedStr used';
+      breakProgress.value = 1.0;
+    } else {
+      breakUsageLabel.value = '';
+      breakProgress.value = 0.0;
+    }
+
+    if (allowedBreakSeconds > 0 && breakSeconds > allowedBreakSeconds) {
+      final int extraSec = breakSeconds - allowedBreakSeconds;
+      isBreakExceeded.value = true;
+      extraBreakLabel.value = '+${_formatCompactDuration(extraSec)} Extra';
+    } else {
+      isBreakExceeded.value = false;
+      extraBreakLabel.value = '';
+    }
 
     final String wHours = (workSeconds ~/ 3600).toString().padLeft(2, '0');
     final String wMinutes = ((workSeconds % 3600) ~/ 60).toString().padLeft(2, '0');
@@ -451,6 +526,19 @@ class DashboardController extends GetxController {
     } catch (_) {}
   }
 
+  void _applyUpdatedAttendance(TodayAttendanceModel updatedAttendance) {
+    if (dashboardData.value == null) return;
+    final previousAllowed = dashboardData.value!.todayAttendance.shiftAllowedBreakMinutes;
+    final merged = (updatedAttendance.shiftAllowedBreakMinutes == null && previousAllowed != null)
+        ? updatedAttendance.copyWith(shiftAllowedBreakMinutes: previousAllowed)
+        : updatedAttendance;
+    dashboardData.value = DashboardDataModel(
+      todayAttendance: merged,
+      monthlySummary: dashboardData.value!.monthlySummary,
+    );
+    _updateRunningShiftTimer();
+  }
+
   /// Action method to trigger check-in / check-out based strictly on server state.allowed
   Future<void> handlePunchAction() async {
     if (isPunching.value || isLoading.value) return;
@@ -539,12 +627,7 @@ class DashboardController extends GetxController {
           );
 
           if (updatedAttendance != null) {
-            if (dashboardData.value != null) {
-              dashboardData.value = DashboardDataModel(
-                todayAttendance: updatedAttendance,
-                monthlySummary: dashboardData.value!.monthlySummary,
-              );
-            }
+            _applyUpdatedAttendance(updatedAttendance);
             _updateRunningShiftTimer();
 
             CustomSnackbar.showSuccess(
@@ -589,12 +672,7 @@ class DashboardController extends GetxController {
       );
 
       if (updatedAttendance != null) {
-        if (dashboardData.value != null) {
-          dashboardData.value = DashboardDataModel(
-            todayAttendance: updatedAttendance,
-            monthlySummary: dashboardData.value!.monthlySummary,
-          );
-        }
+        _applyUpdatedAttendance(updatedAttendance);
 
         _updateRunningShiftTimer();
 
@@ -721,12 +799,7 @@ class DashboardController extends GetxController {
           );
 
           if (updatedAttendance != null) {
-            if (dashboardData.value != null) {
-              dashboardData.value = DashboardDataModel(
-                todayAttendance: updatedAttendance,
-                monthlySummary: dashboardData.value!.monthlySummary,
-              );
-            }
+            _applyUpdatedAttendance(updatedAttendance);
             _updateRunningShiftTimer();
 
             CustomSnackbar.showSuccess(
@@ -770,12 +843,7 @@ class DashboardController extends GetxController {
       );
 
       if (updatedAttendance != null) {
-        if (dashboardData.value != null) {
-          dashboardData.value = DashboardDataModel(
-            todayAttendance: updatedAttendance,
-            monthlySummary: dashboardData.value!.monthlySummary,
-          );
-        }
+        _applyUpdatedAttendance(updatedAttendance);
 
         _updateRunningShiftTimer();
 

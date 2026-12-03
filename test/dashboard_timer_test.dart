@@ -197,5 +197,82 @@ void main() {
       // In foreground when on break, elapsedSeconds is set to break seconds
       expect(int.parse(controller.elapsedSeconds.value) >= 41, isTrue);
     });
+
+    test('Includes allowed break in shift timer and excludes extra break beyond limit', () {
+      final now = DateTime.now();
+
+      // Case 1: 60m allowed break, 25m break used, 1h 35m pure work => 2h 00m total timer
+      final work1Start = now.subtract(const Duration(hours: 2));
+      final break1Start = now.subtract(const Duration(minutes: 60));
+      final break1End = now.subtract(const Duration(minutes: 35));
+
+      final withinLimitModel = TodayAttendanceModel(
+        checkInTime: '09:00',
+        checkOutTime: '--:--',
+        workingHours: '1h 35m',
+        shiftRemaining: '5h 25m',
+        overtime: '0:00',
+        isCheckedIn: true,
+        isOnBreak: false,
+        status: 'In Progress',
+        officeRadiusStatus: 'Verified',
+        shiftTiming: '09:00 - 17:00',
+        shiftName: 'Day Shift',
+        plannedMinutes: 420,
+        shiftAllowedBreakMinutes: 60,
+        checkInDateTime: work1Start,
+        segments: [
+          AttendanceSegmentModel(kind: 'work', startsAt: work1Start, endsAt: break1Start, paid: false),
+          AttendanceSegmentModel(kind: 'break', startsAt: break1Start, endsAt: break1End, paid: false),
+          AttendanceSegmentModel(kind: 'work', startsAt: break1End, endsAt: null, paid: false),
+        ],
+      );
+
+      final controller = DashboardController(repo: MockDashboardRepo());
+      controller.dashboardData.value = DashboardDataModel(
+        todayAttendance: withinLimitModel,
+        monthlySummary: const MonthlySummaryModel(
+          totalDays: 20,
+          presentDays: 15,
+          lateDays: 0,
+          absentDays: 0,
+          attendanceRate: 100.0,
+          monthName: 'Dec',
+        ),
+      );
+
+      controller.updateRunningShiftTimer();
+
+      expect(controller.elapsedHoursMinutes.value, '02:00');
+      expect(controller.breakUsageLabel.value, '25m of 1h');
+      expect(controller.isBreakExceeded.value, isFalse);
+      expect(controller.extraBreakLabel.value, '');
+
+      // Case 2: 60m allowed break, 75m break used (15m extra), 1h 45m pure work => 2h 45m total (not 3h 00m)
+      final work2Start = now.subtract(const Duration(hours: 3));
+      final break2Start = now.subtract(const Duration(minutes: 90));
+      final break2End = now.subtract(const Duration(minutes: 15));
+
+      final exceededModel = withinLimitModel.copyWith(
+        checkInDateTime: work2Start,
+        segments: [
+          AttendanceSegmentModel(kind: 'work', startsAt: work2Start, endsAt: break2Start, paid: false),
+          AttendanceSegmentModel(kind: 'break', startsAt: break2Start, endsAt: break2End, paid: false),
+          AttendanceSegmentModel(kind: 'work', startsAt: break2End, endsAt: null, paid: false),
+        ],
+      );
+
+      controller.dashboardData.value = DashboardDataModel(
+        todayAttendance: exceededModel,
+        monthlySummary: controller.dashboardData.value!.monthlySummary,
+      );
+
+      controller.updateRunningShiftTimer();
+
+      expect(controller.elapsedHoursMinutes.value, '02:45');
+      expect(controller.breakUsageLabel.value, '1h 15m of 1h');
+      expect(controller.isBreakExceeded.value, isTrue);
+      expect(controller.extraBreakLabel.value, '+15m Extra');
+    });
   });
 }
