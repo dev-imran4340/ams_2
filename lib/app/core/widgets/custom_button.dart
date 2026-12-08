@@ -61,7 +61,7 @@ class CustomButton extends StatelessWidget {
     if (!isOutlined && isGradient) {
       finalGradient =
           gradient ??
-          const LinearGradient(
+          LinearGradient(
             colors: [AppColors.primary, AppColors.secondary],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,

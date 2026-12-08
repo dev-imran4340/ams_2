@@ -274,7 +274,7 @@ class QRScannerView extends GetView<QRScanController> {
                               Container(
                                 width: 6.r,
                                 height: 6.r,
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   color: AppColors.secondary,
                                   shape: BoxShape.circle,
                                 ),

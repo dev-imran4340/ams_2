@@ -11,6 +11,7 @@ import 'package:get/get.dart';
 
 import 'app/api/app_preferences.dart';
 import 'app/core/theme/app_theme.dart';
+import 'app/core/theme/theme_controller.dart';
 import 'app/core/utils/auto_scroll_navigator_observer.dart';
 import 'app/core/utils/device_info_helper.dart';
 import 'app/services/push_notification_service.dart';
@@ -21,6 +22,9 @@ Future<void> main() async {
   final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
 
+  // Enable edge-to-edge so Android renders transparent bottom navigation like iOS
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+
   // Set system UI overlay defaults to prevent black/white flashes during screen transitions
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
@@ -28,7 +32,8 @@ Future<void> main() async {
       statusBarIconBrightness: Brightness.light,
       statusBarBrightness: Brightness.dark,
       systemNavigationBarColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: Brightness.dark,
     ),
   );
 
@@ -47,6 +52,7 @@ Future<void> main() async {
 
   // Initialize GetStorage persistence (required synchronously to resolve initial route)
   await AppPreferences.init();
+  Get.put(ThemeController(), permanent: true);
 
   // Intercept and gracefully silence known platform plugin race conditions
   // (e.g. camera_avfoundation buffer drain race condition during stopImageStream on iOS)
@@ -168,7 +174,7 @@ class _MyAppState extends State<MyApp> {
             //   }
             // },
             theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
+            darkTheme: AppTheme.lightTheme,
             themeMode: ThemeMode.light,
             defaultTransition: Transition.cupertino,
             initialRoute: widget.initialRoute,

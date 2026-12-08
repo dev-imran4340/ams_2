@@ -19,6 +19,8 @@ class AppPreferences {
   static const String _keyUser = 'user_data';
   static const String _keyIsLoggedIn = 'is_logged_in';
   static const String _keyThemeMode = 'is_dark_mode';
+  static const String _keyColorThemeId = 'app_color_theme_id';
+  static const String _keyCustomColorTheme = 'app_custom_color_theme';
   static const String _keyRememberMe = 'remember_me';
   static const String _keySavedEmail = 'saved_email';
   static const String _keyEncryptedLogin = 'enc_saved_login';
@@ -590,6 +592,26 @@ class AppPreferences {
 
   static Future<void> setDarkMode(bool isDark) async {
     await _box.write(_keyThemeMode, isDark);
+  }
+
+  // --- 4-Color Brand Theme ---
+
+  static String? get colorThemeId => _box.read<String>(_keyColorThemeId);
+
+  static Future<void> setColorThemeId(String id) async {
+    await _box.write(_keyColorThemeId, id);
+  }
+
+  static Map<String, dynamic>? get customColorTheme {
+    final raw = _box.read(_keyCustomColorTheme);
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+    return null;
+  }
+
+  static Future<void> setCustomColorTheme(Map<String, dynamic> themeJson) async {
+    await _box.write(_keyCustomColorTheme, themeJson);
   }
 
   // --- Device Info ---

@@ -32,7 +32,7 @@ class KioskQuickActions extends StatelessWidget {
 
   const KioskQuickActions({super.key, required this.controller});
 
-  static const List<_KioskQuickActionItem> _items = [
+  static List<_KioskQuickActionItem> get _items => [
     _KioskQuickActionItem(
       title: 'My Requests',
       subtitle: 'Track approvals',
@@ -47,7 +47,7 @@ class KioskQuickActions extends StatelessWidget {
       color: AppColors.secondary,
       route: Routes.LEAVE,
     ),
-    _KioskQuickActionItem(
+    const _KioskQuickActionItem(
       title: 'Money Request',
       subtitle: 'Loan & expense',
       icon: Icons.account_balance_wallet_rounded,

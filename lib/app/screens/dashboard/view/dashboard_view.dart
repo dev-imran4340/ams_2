@@ -227,7 +227,7 @@ class DashboardView extends GetView<DashboardController> {
               Container(
                 width: 6.r,
                 height: 6.r,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: AppColors.secondary,
                 ),

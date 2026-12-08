@@ -10,6 +10,57 @@ import '../../../api/app_preferences.dart';
 import '../../../api/exception_handler.dart';
 import '../model/dashboard_model.dart';
 
+/// Result envelope returned by [DashboardRepo.submitPunch] so the controller
+/// can present structured success, conflict, or error dialogs without relying
+/// on generic background toasts.
+class PunchSubmissionResult {
+  final TodayAttendanceModel? attendance;
+  final bool isSuccess;
+  final String message;
+  final int? statusCode;
+  final String? errorCode;
+  final bool isConflict;
+  final bool isNetworkError;
+
+  const PunchSubmissionResult({
+    this.attendance,
+    required this.isSuccess,
+    required this.message,
+    this.statusCode,
+    this.errorCode,
+    this.isConflict = false,
+    this.isNetworkError = false,
+  });
+
+  factory PunchSubmissionResult.success({
+    TodayAttendanceModel? attendance,
+    String message = 'Attendance punch recorded successfully.',
+  }) {
+    return PunchSubmissionResult(
+      attendance: attendance,
+      isSuccess: true,
+      message: message,
+    );
+  }
+
+  factory PunchSubmissionResult.failure({
+    required String message,
+    int? statusCode,
+    String? errorCode,
+    bool isConflict = false,
+    bool isNetworkError = false,
+  }) {
+    return PunchSubmissionResult(
+      isSuccess: false,
+      message: message,
+      statusCode: statusCode,
+      errorCode: errorCode,
+      isConflict: isConflict,
+      isNetworkError: isNetworkError,
+    );
+  }
+}
+
 class DashboardRepo {
   static const String _tag = 'DashboardRepo / DashboardScreen';
   int? _cachedShiftBreakMinutes;
@@ -241,7 +292,7 @@ class DashboardRepo {
 
   /// Submits an attendance punch action via POST /me/attendance/punches
   /// Supports JSON and Multipart (when photoFile is attached for selfie verification)
-  Future<TodayAttendanceModel?> submitPunch({
+  Future<PunchSubmissionResult> submitPunch({
     required String kind,
     String? breakType,
     double? latitude,
@@ -296,15 +347,24 @@ class DashboardRepo {
           fields: fields,
           files: [multipartFile],
           tag: '$_tag -> submitPunch(multipart, $kind)',
-          showToastOnError: true,
+          showToastOnError: false,
         );
 
         if (response != null && response is Map && response['data'] != null) {
           final data = Map<String, dynamic>.from(response['data'] as Map);
-          return await _hydrateAllowedBreak(TodayAttendanceModel.fromApiJson(data), data);
+          final hydrated = await _hydrateAllowedBreak(
+            TodayAttendanceModel.fromApiJson(data),
+            data,
+          );
+          return PunchSubmissionResult.success(
+            attendance: hydrated,
+            message: response['message']?.toString() ??
+                'Attendance punch recorded successfully.',
+          );
         }
 
-        return await fetchTodayAttendance();
+        final refreshed = await fetchTodayAttendance();
+        return PunchSubmissionResult.success(attendance: refreshed);
       }
 
       // Normal JSON payload
@@ -335,22 +395,78 @@ class DashboardRepo {
         method: HttpMethod.post,
         body: body,
         tag: '$_tag -> submitPunch($kind)',
-        showToastOnError: true,
+        showToastOnError: false,
       );
 
       if (response != null && response is Map && response['data'] != null) {
         final data = Map<String, dynamic>.from(response['data'] as Map);
-        return await _hydrateAllowedBreak(TodayAttendanceModel.fromApiJson(data), data);
+        final hydrated = await _hydrateAllowedBreak(
+          TodayAttendanceModel.fromApiJson(data),
+          data,
+        );
+        return PunchSubmissionResult.success(
+          attendance: hydrated,
+          message: response['message']?.toString() ??
+              'Attendance punch recorded successfully.',
+        );
       }
 
       // If response body doesn't return updated day state, re-fetch live state
-      return await fetchTodayAttendance();
+      final refreshed = await fetchTodayAttendance();
+      return PunchSubmissionResult.success(attendance: refreshed);
+    } on ApiException catch (e, stackTrace) {
+      ExceptionHandler.handle(
+        e,
+        tag: '$_tag -> submitPunch($kind) [${stackTrace.toString().split('\n').first}]',
+        showToast: false,
+      );
+      return PunchSubmissionResult.failure(
+        message: e.message,
+        statusCode: e.statusCode,
+        errorCode: e.errorCode,
+        isConflict: e.isConflict,
+        isNetworkError: e.isNetworkError,
+      );
     } catch (e, stackTrace) {
       ExceptionHandler.handle(
         ApiException(message: 'Punch submission failed: $e'),
         tag: '$_tag -> submitPunch($kind) [${stackTrace.toString().split('\n').first}]',
+        showToast: false,
       );
-      return null;
+      return PunchSubmissionResult.failure(
+        message: e.toString(),
+      );
     }
+  }
+
+  /// Resolves the employee's assigned work location name from cached profile
+  /// or by silently fetching `GET /me/profile` if not yet cached.
+  Future<String?> fetchAssignedWorkLocation() async {
+    String? extractLocation(Map<String, dynamic>? data) {
+      if (data == null) return null;
+      final job = data['job'] is Map ? data['job'] as Map : null;
+      final loc = (data['work_location'] ?? job?['work_location'])?.toString().trim();
+      return (loc != null && loc.isNotEmpty) ? loc : null;
+    }
+
+    final cached = extractLocation(AppPreferences.getProfileData());
+    if (cached != null) return cached;
+
+    try {
+      final response = await ApiClient.request(
+        endpoint: ApiEndpoints.meProfile,
+        method: HttpMethod.get,
+        tag: '$_tag -> fetchAssignedWorkLocation()',
+        showToastOnError: false,
+      );
+      if (response != null && response is Map && response['data'] is Map) {
+        final data = Map<String, dynamic>.from(response['data'] as Map);
+        await AppPreferences.setProfileData(data);
+        return extractLocation(data);
+      }
+    } catch (_) {
+      // Non-critical diagnostic info; ignore errors silently.
+    }
+    return null;
   }
 }

@@ -7,6 +7,7 @@ import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_spaces.dart';
 import '../../../core/utils/app_text_styles.dart';
 import '../../../core/widgets/network_boundary_wrapper.dart';
+import '../../../core/widgets/themed_logo.dart';
 import '../components/login_form.dart';
 import '../controller/auth_controller.dart';
 
@@ -88,8 +89,8 @@ class LoginView extends GetView<AuthController> {
                     AppSpaces.vSpace20,
 
                     // Top Centered Corporate Logo Container
-                    Image.asset(
-                      AppImages.logo1,
+                    ThemedLogo(
+                      assetPath: AppImages.logo1,
                       height: 60.h,
                       fit: BoxFit.cover,
                     ),

@@ -33,6 +33,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
   Widget build(BuildContext context) {
     return Obx(() {
       final isActionLocked = controller.isActionLoading.value;
+      final activeAction = controller.activeAction.value;
       final isLoadingDetails = controller.isLoadingDetails.value;
       final item = controller.selectedApproval.value;
 
@@ -98,7 +99,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
               // 4. Action Buttons Footer (only render when loaded and action is available)
               if (!isLoadingDetails && item != null && item.can.hasAnyAction) ...[
                 const Divider(height: 1),
-                _buildActionFooter(context, item, isActionLocked),
+                _buildActionFooter(context, item, isActionLocked, activeAction),
               ],
             ],
           ),
@@ -1179,6 +1180,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
     BuildContext context,
     ApprovalItemModel item,
     bool isActionLocked,
+    String? activeAction,
   ) {
     final canApproveOrReject = item.can.approve || item.can.reject;
     final canCancel = item.can.cancel;
@@ -1200,7 +1202,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
                         text: 'Reject',
                         backgroundColor: AppColors.error,
                         textColor: AppColors.white,
-                        isLoading: isActionLocked,
+                        isLoading: activeAction == 'reject',
                         icon: Icon(
                           Icons.close_rounded,
                           size: 16.sp,
@@ -1220,7 +1222,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
                       child: CustomButton(
                         isGradient: true,
                         text: item.can.asOverride ? 'Override & Approve' : 'Approve',
-                        isLoading: isActionLocked,
+                        isLoading: activeAction == 'approve',
                         icon: Icon(
                           Icons.check_circle_rounded,
                           size: 16.sp,
@@ -1245,7 +1247,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
                   borderColor: AppColors.error,
                   textColor: AppColors.error,
                   backgroundColor: AppColors.cardBackground,
-                  isLoading: isActionLocked,
+                  isLoading: activeAction == 'cancel',
                   icon: Icon(
                     Icons.cancel_outlined,
                     size: 16.sp,
@@ -1310,7 +1312,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
               AppSpaces.hSpace8,
               Expanded(
                 child: CustomButton(
-                  text: 'Confirm Approval',
+                  text: 'Confirm',
                   isGradient: true,
                   onPressed: () {
                     final comment = controller.actionCommentController.text.trim();
@@ -1402,7 +1404,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
               AppSpaces.hSpace8,
               Expanded(
                 child: CustomButton(
-                  text: 'Confirm Rejection',
+                  text: 'Reject',
                   backgroundColor: AppColors.error,
                   textColor: AppColors.white,
                   onPressed: () {
@@ -1458,7 +1460,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
             children: [
               Expanded(
                 child: CustomButton(
-                  text: 'No, Keep It',
+                  text: 'Keep',
                   isOutlined: true,
                   borderColor: AppColors.borderColor,
                   textColor: AppColors.subTextColor,
@@ -1468,7 +1470,7 @@ class ApprovalDetailsBottomSheet extends GetView<ApprovalController> {
               AppSpaces.hSpace8,
               Expanded(
                 child: CustomButton(
-                  text: 'Yes, Withdraw',
+                  text: 'Withdraw',
                   backgroundColor: AppColors.error,
                   textColor: AppColors.white,
                   onPressed: () {

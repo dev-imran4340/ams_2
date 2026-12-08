@@ -32,7 +32,7 @@ class CompanyDashboardView extends GetView<CompanyDashboardController> {
                 return EmployeeAmbientHeader(
                   height: 240.h,
                   borderRadius: 20.r,
-                  gradientColors: const [
+                  gradientColors: [
                     AppColors.primary,
                     AppColors.primary,
                     AppColors.primary,

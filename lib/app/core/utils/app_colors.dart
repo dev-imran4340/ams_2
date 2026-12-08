@@ -1,25 +1,31 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-
-import '../theme/theme_controller.dart';
 
 class AppColors {
-  // Brand Primary
-  // static const Color primary = Color(0xFF012B43); //
-  // Deep Corporate Navy
-  static const Color primary = Color(0xFF4C0404);
-  // static const Color litePrimary = Color(0xFF99BBD6); // Soft Navy Tint
-  static const Color litePrimary = Color.fromARGB(255, 255, 174, 174);
-  // static const Color primary = Color(0xFFB91C1C);
+  // Brand Primary (Dynamic 4-Color Theme Tokens)
+  static Color _primary = const Color(0xFF4C0404);
+  static Color _litePrimary = const Color.fromARGB(255, 255, 174, 174);
+  static Color _secondary = const Color(0xFFAF1E1E);
+  static Color _liteSecondary = const Color(0xFFF67F7F);
 
-  // Secondary & Accents
-  // static const Color secondary = Color(0xFF0DA6A3);
-  static const Color secondary = Color(0xFFAF1E1E);
-  // static const Color liteSecondary = Color(0xFFB4E3E4);
-  static const Color liteSecondary = Color(0xFFF67F7F);
-  // static const Color secondary = Color(0xFF020618);
+  static Color get primary => _primary;
+  static Color get litePrimary => _litePrimary;
+  static Color get secondary => _secondary;
+  static Color get liteSecondary => _liteSecondary;
 
-  static const Color accentNavy = Color.fromARGB(192, 172, 2, 2);
+  static Color get accentNavy => _primary.withValues(alpha: 0.78);
+
+  /// Updates the 4 active brand colors across the entire application.
+  static void applyPalette({
+    required Color primary,
+    required Color litePrimary,
+    required Color secondary,
+    required Color liteSecondary,
+  }) {
+    _primary = primary;
+    _litePrimary = litePrimary;
+    _secondary = secondary;
+    _liteSecondary = liteSecondary;
+  }
 
   // Status & Attendance Accents
   static const Color success = Color(0xFF10B981); // On-time Green
@@ -56,7 +62,7 @@ class AppColors {
   static const Color roseLight = Color(0xFFFFE4E6);
 
   // Attendance Specific Aliases
-  static const Color onTime = liteSecondary;
+  static Color get onTime => secondary;
   static const Color late = warning;
   static const Color absent = error;
 
@@ -85,17 +91,8 @@ class AppColors {
   static const Color darkHintColor = Color(0xFF64748B);
   static const Color darkSurfaceColor = Color(0xFF1C2541);
 
-  static bool get _isDarkMode {
-    if (Get.isRegistered<ThemeController>()) {
-      return Get.find<ThemeController>().isDarkMode.value;
-    }
-    try {
-      final dynamic themeController = Get.find(tag: 'ThemeController');
-      return themeController.isDarkMode.value;
-    } catch (_) {
-      return Get.isDarkMode;
-    }
-  }
+  // App strictly uses Light Mode regardless of device system dark mode
+  static bool get _isDarkMode => false;
 
   // Dynamic Theme Getters (Enforces zero inline ternaries in UI views)
   static Color get primaryColor => primary;

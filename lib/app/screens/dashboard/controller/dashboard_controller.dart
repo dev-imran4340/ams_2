@@ -16,6 +16,7 @@ import '../../../core/widgets/custom_state_view.dart';
 import '../../../routes/app_routes.dart';
 import '../model/dashboard_model.dart';
 import '../repo/dashboard_repo.dart';
+import '../view/components/punch_result_dialog.dart';
 import '../view/components/selfie_punch_sheet.dart';
 import '../../main_shell/controller/session_me_controller.dart';
 import '../../verification/face_recognition/repo/face_recognition_repo.dart';
@@ -614,7 +615,7 @@ class DashboardController extends GetxController {
           isPunching.value = true;
           await HapticFeedback.mediumImpact();
 
-          final updatedAttendance = await repo.submitPunch(
+          final result = await repo.submitPunch(
             kind: punchKind,
             latitude: locationResult?.latitude,
             longitude: locationResult?.longitude,
@@ -626,16 +627,11 @@ class DashboardController extends GetxController {
             faceMatch: faceMatch,
           );
 
-          if (updatedAttendance != null) {
-            _applyUpdatedAttendance(updatedAttendance);
-            _updateRunningShiftTimer();
-
-            CustomSnackbar.showSuccess(
-              message: _getPunchSuccessMessage(updatedAttendance, punchKind),
-            );
-          } else {
-            await loadDashboard();
-          }
+          await _handlePunchSubmissionResult(
+            result,
+            punchKind,
+            locationResult: locationResult,
+          );
         } finally {
           isPunching.value = false;
         }
@@ -662,7 +658,7 @@ class DashboardController extends GetxController {
       isPunching.value = true;
       await HapticFeedback.mediumImpact();
 
-      final updatedAttendance = await repo.submitPunch(
+      final result = await repo.submitPunch(
         kind: punchKind,
         latitude: locationResult?.latitude,
         longitude: locationResult?.longitude,
@@ -671,18 +667,11 @@ class DashboardController extends GetxController {
         photoFile: selfiePhoto,
       );
 
-      if (updatedAttendance != null) {
-        _applyUpdatedAttendance(updatedAttendance);
-
-        _updateRunningShiftTimer();
-
-        CustomSnackbar.showSuccess(
-          message: _getPunchSuccessMessage(updatedAttendance, punchKind),
-        );
-      } else {
-        // If punch call failed or rejected by server rule, refresh today state
-        await loadDashboard();
-      }
+      await _handlePunchSubmissionResult(
+        result,
+        punchKind,
+        locationResult: locationResult,
+      );
     } finally {
       isPunching.value = false;
     }
@@ -786,7 +775,7 @@ class DashboardController extends GetxController {
           isBreakLoading.value = true;
           await HapticFeedback.mediumImpact();
 
-          final updatedAttendance = await repo.submitPunch(
+          final result = await repo.submitPunch(
             kind: punchKind,
             latitude: locationResult?.latitude,
             longitude: locationResult?.longitude,
@@ -798,16 +787,11 @@ class DashboardController extends GetxController {
             faceMatch: faceMatch,
           );
 
-          if (updatedAttendance != null) {
-            _applyUpdatedAttendance(updatedAttendance);
-            _updateRunningShiftTimer();
-
-            CustomSnackbar.showSuccess(
-              message: _getPunchSuccessMessage(updatedAttendance, punchKind),
-            );
-          } else {
-            await loadDashboard();
-          }
+          await _handlePunchSubmissionResult(
+            result,
+            punchKind,
+            locationResult: locationResult,
+          );
         } finally {
           isBreakLoading.value = false;
         }
@@ -833,7 +817,7 @@ class DashboardController extends GetxController {
       isBreakLoading.value = true;
       await HapticFeedback.mediumImpact();
 
-      final updatedAttendance = await repo.submitPunch(
+      final result = await repo.submitPunch(
         kind: punchKind,
         latitude: locationResult?.latitude,
         longitude: locationResult?.longitude,
@@ -842,20 +826,95 @@ class DashboardController extends GetxController {
         photoFile: selfiePhoto,
       );
 
-      if (updatedAttendance != null) {
-        _applyUpdatedAttendance(updatedAttendance);
-
-        _updateRunningShiftTimer();
-
-        CustomSnackbar.showSuccess(
-          message: _getPunchSuccessMessage(updatedAttendance, punchKind),
-        );
-      } else {
-        await loadDashboard();
-      }
+      await _handlePunchSubmissionResult(
+        result,
+        punchKind,
+        locationResult: locationResult,
+      );
     } finally {
       isBreakLoading.value = false;
     }
+  }
+
+  /// Unified handler for punch API results: updates state and displays a
+  /// themed [PunchResultDialog] for success, 409 location/rule conflicts,
+  /// mock GPS warnings, or server/network errors.
+  Future<void> _handlePunchSubmissionResult(
+    PunchSubmissionResult result,
+    String punchKind, {
+    LocationResult? locationResult,
+  }) async {
+    if (result.isSuccess) {
+      if (result.attendance != null) {
+        _applyUpdatedAttendance(result.attendance!);
+        _updateRunningShiftTimer();
+        await PunchResultDialog.show(
+          isSuccess: true,
+          title: _getPunchSuccessTitle(result.attendance!, punchKind),
+          message: _getPunchSuccessMessage(result.attendance!, punchKind),
+        );
+      } else {
+        await loadDashboard();
+        await PunchResultDialog.show(
+          isSuccess: true,
+          title: 'Attendance Recorded',
+          message: result.message,
+        );
+      }
+      return;
+    }
+
+    final String failureTitle;
+    if (result.isNetworkError) {
+      failureTitle = 'Connection Issue';
+    } else if (result.isConflict) {
+      final lower = result.message.toLowerCase();
+      if (lower.contains('location') || lower.contains('mock')) {
+        failureTitle = 'Location Not Allowed';
+      } else {
+        failureTitle = 'Punch Not Allowed';
+      }
+    } else {
+      failureTitle = 'Punch Failed';
+    }
+
+    final Future<String?>? currentLocFuture =
+        (result.isConflict && locationResult != null)
+            ? LocationService.reverseGeocodeAddress(
+                locationResult.latitude,
+                locationResult.longitude,
+              )
+            : null;
+
+    final Future<String?>? assignedOfficeFuture =
+        result.isConflict ? repo.fetchAssignedWorkLocation() : null;
+
+    await PunchResultDialog.show(
+      isSuccess: false,
+      title: failureTitle,
+      message: result.message,
+      isConflict: result.isConflict,
+      isNetworkError: result.isNetworkError,
+      currentLocationFuture: currentLocFuture,
+      assignedOfficeFuture: assignedOfficeFuture,
+    );
+  }
+
+  String _getPunchSuccessTitle(TodayAttendanceModel attendance, String attemptedKind) {
+    final role = attendance.punch?.role.toLowerCase() ?? '';
+    if (role == 'in' || (role.isEmpty && attemptedKind == 'in')) {
+      return 'Checked In';
+    }
+    if (role == 'out' || (role.isEmpty && attemptedKind == 'out')) {
+      return 'Checked Out';
+    }
+    if (role == 'break_start' || attemptedKind == 'break_start') {
+      return 'Break Started';
+    }
+    if (role == 'break_end' || attemptedKind == 'break_end') {
+      return 'Break Ended';
+    }
+    return 'Attendance Recorded';
   }
 
   /// Derives accurate user-facing success feedback strictly from server-assigned punch role

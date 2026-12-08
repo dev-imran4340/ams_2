@@ -104,7 +104,7 @@ class ProfileHeaderCard extends GetView<ProfileController> {
                       height: 60.r,
                       decoration: BoxDecoration(
                         gradient: !hasAvatar
-                            ? const LinearGradient(
+                            ? LinearGradient(
                                 colors: [
                                   AppColors.primary,
                                   AppColors.accentNavy,

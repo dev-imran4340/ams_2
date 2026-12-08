@@ -13,8 +13,10 @@ import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/employee_ambient_header.dart';
 import '../../../core/widgets/network_boundary_wrapper.dart';
 import '../../../routes/app_routes.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../controller/profile_controller.dart';
 import 'components/profile_header_card.dart';
+import 'components/theme_picker_sheet.dart';
 
 class ProfileView extends GetView<ProfileController> {
   const ProfileView({super.key});
@@ -107,6 +109,11 @@ class ProfileView extends GetView<ProfileController> {
                                 Expanded(child: _buildEmployeeCard()),
                               ],
                             ),
+
+                            AppSpaces.vSpace12,
+
+                            // Component 2b: App Theme Selector (4-Color Brand Palette)
+                            _buildAppThemeCard(context),
 
                             AppSpaces.vSpace18,
 
@@ -469,6 +476,120 @@ class ProfileView extends GetView<ProfileController> {
         ],
       ),
     );
+  }
+
+  /// Full-width App Theme Selector Card (4-Color Brand Palette)
+  Widget _buildAppThemeCard(BuildContext context) {
+    final themeCtrl = Get.isRegistered<ThemeController>()
+        ? Get.find<ThemeController>()
+        : Get.put(ThemeController(), permanent: true);
+
+    return Obx(() {
+      final activeTheme = themeCtrl.activeColorTheme.value;
+      final dots = [
+        activeTheme.primary,
+        activeTheme.litePrimary,
+        activeTheme.secondary,
+        activeTheme.liteSecondary,
+      ];
+
+      return Material(
+        color: AppColors.transparent,
+        child: InkWell(
+          onTap: () => ThemePickerSheet.show(context),
+          borderRadius: BorderRadius.circular(15.r),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 14.h),
+            decoration: BoxDecoration(
+              color: AppColors.cardBackground,
+              borderRadius: BorderRadius.circular(15.r),
+              border: Border(
+                bottom: BorderSide(color: AppColors.secondary, width: 3.w),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.05),
+                  blurRadius: 10.r,
+                  offset: Offset(0, 3.h),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 36.r,
+                  height: 36.r,
+                  decoration: BoxDecoration(
+                    color: AppColors.litePrimary.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(10.r),
+                  ),
+                  child: Icon(
+                    Icons.palette_outlined,
+                    size: 18.sp,
+                    color: AppColors.primary,
+                  ),
+                ),
+                AppSpaces.hSpace12,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'App Theme',
+                        style: AppTextStyles.text14.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textColor,
+                        ),
+                      ),
+                      AppSpaces.vSpace2,
+                      Text(
+                        activeTheme.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.text12.copyWith(
+                          color: AppColors.subTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: dots
+                      .map(
+                        (c) => Container(
+                          width: 14.r,
+                          height: 14.r,
+                          margin: EdgeInsets.only(right: 4.w),
+                          decoration: BoxDecoration(
+                            color: c,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.borderColor),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+                AppSpaces.hSpace6,
+                Container(
+                  padding: EdgeInsets.all(5.r),
+                  decoration: BoxDecoration(
+                    color: AppColors.inputFill,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 10.sp,
+                    color: AppColors.subTextColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
   }
 
   /// Prominent, clean Logout Button

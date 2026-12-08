@@ -218,35 +218,36 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                     ],
                   ),
 
-                  // Right: Break Minutes Taken
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        'Break Status',
-                        style: AppTextStyles.text10.copyWith(
-                          color: AppColors.subTextColor,
-                          fontWeight: FontWeight.w400,
+                  // Right: Break Minutes Taken (only shown when breaks are enabled)
+                  if (today?.usesBreaks == true ||
+                      isOnBreak ||
+                      (today != null && today.breakMinutes > 0))
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'Break Status',
+                          style: AppTextStyles.text10.copyWith(
+                            color: AppColors.subTextColor,
+                            fontWeight: FontWeight.w400,
+                          ),
                         ),
-                      ),
-                      AppSpaces.vSpace2,
-                      Text(
-                        isOnBreak
-                            ? '${controller.elapsedBreakHoursMinutes.value} Active'
-                            : (today != null && today.breakMinutes > 0
-                                  ? '${today.breakMinutes}m Logged'
-                                  : (today?.usesBreaks == true
-                                        ? 'Allowed'
-                                        : 'Disabled')),
-                        style: AppTextStyles.text12.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isOnBreak
-                              ? AppColors.warning
-                              : AppColors.secondary,
+                        AppSpaces.vSpace2,
+                        Text(
+                          isOnBreak
+                              ? '${controller.elapsedBreakHoursMinutes.value} Active'
+                              : (today != null && today.breakMinutes > 0
+                                    ? '${today.breakMinutes}m Logged'
+                                    : 'Allowed'),
+                          style: AppTextStyles.text12.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: isOnBreak
+                                ? AppColors.warning
+                                : AppColors.secondary,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -303,6 +304,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
     required bool isActive,
   }) {
     final Color color = isActive ? AppColors.secondary : AppColors.subTextColor;
+
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 3.5.h),
       decoration: BoxDecoration(
@@ -354,7 +356,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
       statusSubtitle =
           'On Break • Shift Paused at ${controller.pausedWorkDuration.value}';
     } else if (isCheckedIn) {
-      activeTimerColor = AppColors.onTimeColor;
+      activeTimerColor = AppColors.secondary;
       final latestIn = today?.latestCheckInTime;
       if (latestIn != null &&
           latestIn != today?.checkInTime &&
@@ -377,6 +379,8 @@ class LiveShiftClockCard extends GetView<DashboardController> {
       activeTimerColor = AppColors.subTextColor;
       statusSubtitle = 'Target: ${today?.plannedHoursFormatted ?? "7h 00m"}';
     }
+
+    final bool showBreaks = today != null && today.usesBreaks;
 
     return Container(
       width: double.infinity,
@@ -448,19 +452,35 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                   ),
                 ),
                 AppSpaces.vSpace8,
-                Text(
-                  sec,
-
-                  style: AppTextStyles.text12.copyWith(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 170.sp,
-                    height: 0.8,
-                    // letterSpacing: -2,
-                    color: (isOnBreak ? AppColors.warning : activeTimerColor)
-                        .withValues(alpha: 0.12),
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                if (showBreaks)
+                  Text(
+                    sec,
+                    style: AppTextStyles.text12.copyWith(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 170.sp,
+                      height: 0.8,
+                      // letterSpacing: -2,
+                      color: (isOnBreak ? AppColors.warning : activeTimerColor)
+                          .withValues(alpha: 0.15),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  )
+                else
+                  Center(
+                    child: Text(
+                      sec,
+                      style: AppTextStyles.text12.copyWith(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 170.sp,
+                        height: 0.8,
+                        // letterSpacing: -2,
+                        color:
+                            (isOnBreak ? AppColors.warning : activeTimerColor)
+                                .withValues(alpha: 0.15),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
                   ),
-                ),
                 AppSpaces.vSpace8,
               ],
             );
@@ -468,9 +488,9 @@ class LiveShiftClockCard extends GetView<DashboardController> {
 
           // Foreground: Perfectly Centered Timer Display (Hours : Minutes : Seconds)
           Positioned(
-            top: 86.h,
-            left: 14.w,
-            right: (today != null && today.usesBreaks ? 98.w : 14.w),
+            top: 90.h,
+            left: showBreaks ? -14.w : 14.w,
+            right: showBreaks ? 110.w : 14.w,
             child: Center(
               child: Obx(() {
                 final hm = controller.elapsedHoursMinutes.value;
@@ -517,8 +537,6 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                       ],
                     ),
 
-                    AppSpaces.vSpace6,
-
                     // Shift Status Subtitle
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -529,7 +547,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                           height: 5.r,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: activeTimerColor,
+                            color: AppColors.secondary,
                           ),
                         ),
                         AppSpaces.hSpace6,
@@ -538,8 +556,8 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                             statusSubtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.text10.copyWith(
-                              color: activeTimerColor,
+                            style: AppTextStyles.text12.copyWith(
+                              color: AppColors.secondary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -553,7 +571,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
           ),
 
           // Right: Modern Circular Sci-Fi Radar Break Action Button (Matching Reference Screenshot)
-          if (today != null && today.usesBreaks)
+          if (showBreaks)
             Positioned(
               right: 14.w,
               top: 0,
@@ -582,15 +600,15 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                                 ? AppColors.warning
                                 : AppColors.secondary);
                       return ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: 92.w),
+                        constraints: BoxConstraints(maxWidth: 90.w),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            AppSpaces.vSpace10,
+                            AppSpaces.vSpace6,
                             Container(
                               padding: EdgeInsets.symmetric(
                                 horizontal: 7.w,
-                                vertical: 4.h,
+                                vertical: 3.h,
                               ),
                               decoration: BoxDecoration(
                                 color: accentColor.withValues(alpha: 0.10),
@@ -618,7 +636,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                                       ),
                                     ),
                                   if (usage.isNotEmpty) ...[
-                                    AppSpaces.vSpace4,
+                                    AppSpaces.vSpace2,
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(2.r),
                                       child: SizedBox(
@@ -637,7 +655,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                                     ),
                                   ],
                                   if (exceeded && extra.isNotEmpty) ...[
-                                    AppSpaces.vSpace4,
+                                    AppSpaces.vSpace2,
                                     Text(
                                       extra,
                                       maxLines: 1,

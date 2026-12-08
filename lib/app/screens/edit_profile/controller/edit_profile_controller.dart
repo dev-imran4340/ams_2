@@ -663,7 +663,7 @@ class EditProfileController extends GetxController {
         child: Container(
           padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 20.h),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               colors: [
                 AppColors.deepNavyBase,
                 AppColors.primary,

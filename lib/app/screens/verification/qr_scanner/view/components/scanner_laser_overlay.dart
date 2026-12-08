@@ -151,7 +151,7 @@ class ScannerLaserOverlay extends GetView<QRScanController> {
                                 height: 38.r,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 3.w,
-                                  valueColor: const AlwaysStoppedAnimation<Color>(
+                                  valueColor: AlwaysStoppedAnimation<Color>(
                                     AppColors.secondary,
                                   ),
                                 ),

@@ -9,6 +9,7 @@ import '../../../core/utils/app_text_styles.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/custom_text_field.dart';
 import '../../../core/widgets/network_boundary_wrapper.dart';
+import '../../../core/widgets/themed_logo.dart';
 import '../controller/auth_controller.dart';
 
 class ForgotPasswordView extends GetView<AuthController> {
@@ -111,8 +112,8 @@ class ForgotPasswordView extends GetView<AuthController> {
                     ),
 
                     // Top Navigation Header with Circular Back Button & Centered Logo
-                    Image.asset(
-                      AppImages.logo1,
+                    ThemedLogo(
+                      assetPath: AppImages.logo1,
                       height: 60.h,
                       fit: BoxFit.cover,
                     ),

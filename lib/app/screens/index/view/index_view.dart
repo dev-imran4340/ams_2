@@ -6,6 +6,7 @@ import '../../../core/utils/app_colors.dart';
 import '../../../core/widgets/network_boundary_wrapper.dart';
 import '../controller/index_controller.dart';
 import '../../main_shell/view/components/app_drawer.dart';
+import 'components/exit_app_dialog.dart';
 import 'components/floating_bottom_nav_bar.dart';
 
 class IndexView extends StatefulWidget {
@@ -42,7 +43,8 @@ class _IndexViewState extends State<IndexView> {
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
         systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.light,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: NetworkBoundaryWrapper(
         onRetry: () async {
@@ -50,10 +52,14 @@ class _IndexViewState extends State<IndexView> {
         },
         child: PopScope(
           canPop: false,
-          onPopInvokedWithResult: (didPop, result) {
+          onPopInvokedWithResult: (didPop, result) async {
             if (didPop) return;
-            final canExit = controller.handleBackPress();
-            if (canExit) {
+            if (controller.currentIndex.value != 0) {
+              controller.changeTab(0);
+              return;
+            }
+            final shouldExit = await ExitAppDialog.show();
+            if (shouldExit) {
               SystemNavigator.pop();
             }
           },
@@ -61,6 +67,7 @@ class _IndexViewState extends State<IndexView> {
             key: _scaffoldKey,
             endDrawer: const AppDrawer(),
             backgroundColor: AppColors.backgroundColor,
+            extendBody: true,
             body: Stack(
               children: [
                 // 1. IndexedStack preserves state & scroll position across all dynamic tabs
@@ -69,8 +76,10 @@ class _IndexViewState extends State<IndexView> {
                   if (tabs.isEmpty) {
                     return const SizedBox.shrink();
                   }
-                  final safeIndex = controller.currentIndex.value
-                      .clamp(0, tabs.length - 1);
+                  final safeIndex = controller.currentIndex.value.clamp(
+                    0,
+                    tabs.length - 1,
+                  );
 
                   final loaded = controller.loadedTabIndexes;
 
@@ -85,14 +94,17 @@ class _IndexViewState extends State<IndexView> {
                     }),
                   );
                 }),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: const FloatingBottomNavBar(),
+                ),
 
                 // 2. Floating Executive Bottom Navigation Bar
               ],
             ),
-            bottomNavigationBar: const SafeArea(
-              bottom: true,
-              child: FloatingBottomNavBar(),
-            ),
+            // bottomNavigationBar: ,
           ),
         ),
       ),

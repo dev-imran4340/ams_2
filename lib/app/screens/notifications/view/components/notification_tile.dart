@@ -117,7 +117,7 @@ class NotificationTile extends StatelessWidget {
                             Container(
                               width: 8.w,
                               height: 8.w,
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 color: AppColors.secondary,
                                 shape: BoxShape.circle,
                               ),

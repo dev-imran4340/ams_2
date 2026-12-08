@@ -197,7 +197,7 @@ class EditProfileView extends GetView<EditProfileController> {
             width: 52.r,
             height: 52.r,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 colors: [AppColors.primary, AppColors.accentNavy],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -314,7 +314,7 @@ class EditProfileView extends GetView<EditProfileController> {
       return Container(
         margin: EdgeInsets.only(top: 14.h),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             colors: [
               AppColors.deepNavyBase,
               AppColors.primary,
@@ -458,7 +458,7 @@ class EditProfileView extends GetView<EditProfileController> {
                   width: double.infinity,
                   padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
+                    gradient: LinearGradient(
                       colors: [AppColors.secondary, AppColors.accentNavy],
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,

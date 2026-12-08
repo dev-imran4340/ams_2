@@ -7,6 +7,7 @@ import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_text_styles.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../core/widgets/network_boundary_wrapper.dart';
+import '../../../core/widgets/themed_logo.dart';
 import '../components/onboarding_slide_card.dart';
 import '../controller/onboarding_controller.dart';
 
@@ -81,8 +82,8 @@ class OnboardingView extends GetView<OnboardingController> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Image.asset(
-                            AppImages.logo,
+                          ThemedLogo(
+                            assetPath: AppImages.logo,
                             height: 28.h,
                             fit: BoxFit.contain,
                           ),
@@ -249,7 +250,7 @@ class OnboardingView extends GetView<OnboardingController> {
                                                   backgroundColor:
                                                       AppColors.borderColor,
                                                   valueColor:
-                                                      const AlwaysStoppedAnimation<
+                                                      AlwaysStoppedAnimation<
                                                           Color>(
                                                     AppColors.secondary,
                                                   ),
@@ -261,7 +262,7 @@ class OnboardingView extends GetView<OnboardingController> {
                                             width: 52.w,
                                             height: 52.w,
                                             decoration: BoxDecoration(
-                                              gradient: const LinearGradient(
+                                              gradient: LinearGradient(
                                                 colors: [
                                                   AppColors.primary,
                                                   AppColors.secondary,

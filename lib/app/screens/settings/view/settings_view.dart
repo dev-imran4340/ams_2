@@ -44,7 +44,7 @@ class SettingsView extends GetView<SettingsController> {
                   Expanded(
                     child: Obx(() {
                       if (controller.isLoading.value) {
-                        return const Center(
+                        return Center(
                           child: CircularProgressIndicator(
                             color: AppColors.secondary,
                           ),

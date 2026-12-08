@@ -85,7 +85,7 @@ class DrawerProfileHeader extends StatelessWidget {
             width: double.infinity,
             padding: EdgeInsets.fromLTRB(16.w, 55.h, 16.w, 20.h),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 colors: [
                   AppColors.accentNavy,
                   AppColors.accentNavy,

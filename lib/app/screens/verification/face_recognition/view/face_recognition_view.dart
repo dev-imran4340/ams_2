@@ -33,7 +33,7 @@ class FaceRecognitionView extends GetView<FaceRecognitionController> {
               // 1. Full-screen Camera Ambient Background (Modern Multi-Tone Navy Gradient)
               Positioned.fill(
                 child: Container(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: RadialGradient(
                       center: Alignment(0.0, -0.2),
                       radius: 1.25,
@@ -216,7 +216,7 @@ class FaceRecognitionView extends GetView<FaceRecognitionController> {
                               Container(
                                 width: 6.r,
                                 height: 6.r,
-                                decoration: const BoxDecoration(
+                                decoration: BoxDecoration(
                                   color: AppColors.secondary,
                                   shape: BoxShape.circle,
                                 ),

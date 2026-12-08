@@ -73,7 +73,7 @@ class KioskMainView extends GetView<KioskController> {
               EmployeeAmbientHeader(
                 height: 230.h,
                 borderRadius: 20.r,
-                gradientColors: const [
+                gradientColors: [
                   AppColors.primary,
                   AppColors.primary,
                   AppColors.primary,

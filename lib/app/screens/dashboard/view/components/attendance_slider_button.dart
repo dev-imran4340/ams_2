@@ -19,6 +19,7 @@ class _AttendanceSliderButtonState extends State<AttendanceSliderButton>
   final DashboardController controller = Get.find<DashboardController>();
 
   double _dragPosition = 0.0;
+  bool _isSliderSubmitting = false;
   late AnimationController _animController;
   late Animation<double> _resetAnimation;
 
@@ -62,25 +63,43 @@ class _AttendanceSliderButtonState extends State<AttendanceSliderButton>
         return Obx(() {
           final today = controller.dashboardData.value?.todayAttendance;
           final isCheckedIn = today?.isCheckedIn ?? false;
+          final isOnBreak = today?.isOnBreak ?? false;
           final isPunching = controller.isPunching.value;
+          final isBreakLoading = controller.isBreakLoading.value;
+          final isBusy = isPunching || isBreakLoading || _isSliderSubmitting;
 
-          // Check whether the intended punch action is permitted by the server
-          final bool canPunch = isCheckedIn ? (today?.canCheckOut ?? false) : (today?.canCheckIn ?? false);
+          // When user is on break, the slider switches to Break Out (End Break).
+          // Once break ends, it automatically reverts to Check Out.
+          final bool canPunch = isOnBreak
+              ? (today?.canEndBreak ?? false)
+              : (isCheckedIn
+                  ? (today?.canCheckOut ?? false)
+                  : (today?.canCheckIn ?? false));
 
           final Color activeColor = !canPunch
               ? AppColors.subTextColor
-              : (isCheckedIn ? AppColors.absentColor : AppColors.secondary);
+              : (isOnBreak
+                  ? AppColors.warning
+                  : (isCheckedIn ? AppColors.absentColor : AppColors.secondary));
           final Color trackColor = !canPunch
               ? AppColors.subTextColor.withValues(alpha: 0.08)
-              : (isCheckedIn
-                  ? AppColors.absentColor.withValues(alpha: 0.08)
-                  : AppColors.liteSecondary.withValues(alpha: 0.3));
+              : (isOnBreak
+                  ? AppColors.warning.withValues(alpha: 0.12)
+                  : (isCheckedIn
+                      ? AppColors.absentColor.withValues(alpha: 0.08)
+                      : AppColors.liteSecondary.withValues(alpha: 0.3)));
           final String labelText = !canPunch
-              ? (isCheckedIn ? 'Check Out Disabled' : 'Check In Disabled')
-              : (isCheckedIn ? 'Swipe to Check Out' : 'Swipe to Check In');
+              ? (isOnBreak
+                  ? 'End Break Disabled'
+                  : (isCheckedIn ? 'Check Out Disabled' : 'Check In Disabled'))
+              : (isOnBreak
+                  ? 'Swipe to End Break'
+                  : (isCheckedIn ? 'Swipe to Check Out' : 'Swipe to Check In'));
           final IconData thumbIcon = !canPunch
               ? Icons.lock_outline_rounded
-              : (isCheckedIn ? Icons.logout_rounded : Icons.login_rounded);
+              : (isOnBreak
+                  ? Icons.play_arrow_rounded
+                  : (isCheckedIn ? Icons.logout_rounded : Icons.login_rounded));
 
           return Opacity(
             opacity: canPunch ? 1.0 : 0.5,
@@ -118,9 +137,11 @@ class _AttendanceSliderButtonState extends State<AttendanceSliderButton>
                             fontWeight: FontWeight.bold,
                             color: !canPunch
                                 ? AppColors.subTextColor
-                                : (isCheckedIn
-                                    ? AppColors.absentColor
-                                    : AppColors.textColor),
+                                : (isOnBreak
+                                    ? AppColors.amberDark
+                                    : (isCheckedIn
+                                        ? AppColors.absentColor
+                                        : AppColors.textColor)),
                             letterSpacing: 0.4,
                           ),
                         ),
@@ -143,11 +164,14 @@ class _AttendanceSliderButtonState extends State<AttendanceSliderButton>
                       onTap: () {
                         if (!canPunch) {
                           HapticFeedback.lightImpact();
-                          final refusal = isCheckedIn
-                              ? (today?.refusals['out']?.message ??
-                                  'Check-out is not allowed right now.')
-                              : (today?.refusals['in']?.message ??
-                                  'Check-in is not allowed right now.');
+                          final refusal = isOnBreak
+                              ? (today?.refusals['break_end']?.message ??
+                                  'Ending break is not allowed right now.')
+                              : (isCheckedIn
+                                  ? (today?.refusals['out']?.message ??
+                                      'Check-out is not allowed right now.')
+                                  : (today?.refusals['in']?.message ??
+                                      'Check-in is not allowed right now.'));
                           Get.snackbar(
                             'Action Disabled',
                             refusal,
@@ -161,20 +185,33 @@ class _AttendanceSliderButtonState extends State<AttendanceSliderButton>
                         }
                       },
                       onHorizontalDragUpdate: (details) {
-                        if (!canPunch || isPunching || controller.isLoading.value) return;
+                        if (!canPunch || isBusy || controller.isLoading.value) return;
                         setState(() {
                           _dragPosition = (_dragPosition + details.delta.dx)
                               .clamp(0.0, maxDrag);
                         });
                       },
                       onHorizontalDragEnd: (details) async {
-                        if (!canPunch || isPunching || controller.isLoading.value) return;
+                        if (!canPunch || isBusy || controller.isLoading.value) return;
                         if (_dragPosition >= maxDrag * 0.75) {
                           setState(() {
                             _dragPosition = maxDrag;
+                            _isSliderSubmitting = true;
                           });
-                          await controller.handlePunchAction();
-                          _resetSlider();
+                          try {
+                            if (isOnBreak) {
+                              await controller.handleBreakAction();
+                            } else {
+                              await controller.handlePunchAction();
+                            }
+                          } finally {
+                            if (mounted) {
+                              setState(() {
+                                _isSliderSubmitting = false;
+                              });
+                            }
+                            _resetSlider();
+                          }
                         } else {
                           _resetSlider();
                         }
@@ -185,15 +222,20 @@ class _AttendanceSliderButtonState extends State<AttendanceSliderButton>
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: LinearGradient(
-                            colors: isCheckedIn
+                            colors: isOnBreak
                                 ? [
-                                    AppColors.absentColor,
-                                    AppColors.error,
+                                    AppColors.warning,
+                                    AppColors.amberDark,
                                   ]
-                                : [
-                                    AppColors.secondary,
-                                    AppColors.primary,
-                                  ],
+                                : (isCheckedIn
+                                    ? [
+                                        AppColors.absentColor,
+                                        AppColors.error,
+                                      ]
+                                    : [
+                                        AppColors.secondary,
+                                        AppColors.primary,
+                                      ]),
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
@@ -206,7 +248,7 @@ class _AttendanceSliderButtonState extends State<AttendanceSliderButton>
                           ],
                         ),
                         child: Center(
-                          child: isPunching
+                          child: _isSliderSubmitting
                               ? SizedBox(
                                   width: 18.r,
                                   height: 18.r,

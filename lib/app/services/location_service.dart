@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 
 enum LocationResultStatus {
   success,
@@ -394,5 +396,74 @@ class LocationService {
         status: LocationResultStatus.error,
       );
     }
+  }
+
+  /// Resolves a human-readable street/area/city name from GPS coordinates
+  /// without exposing raw lat/lng numbers to the user.
+  static Future<String?> reverseGeocodeAddress(
+    double latitude,
+    double longitude,
+  ) async {
+    try {
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/reverse'
+        '?format=jsonv2&lat=$latitude&lon=$longitude&zoom=16&addressdetails=1',
+      );
+      final response = await http
+          .get(
+            uri,
+            headers: const {
+              'Accept': 'application/json',
+              'User-Agent': 'AMS2-AttendanceApp/2.0.0',
+            },
+          )
+          .timeout(const Duration(seconds: 4));
+
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map) {
+          final addr = decoded['address'];
+          if (addr is Map) {
+            final parts = <String>[];
+            final area = addr['road'] ??
+                addr['neighbourhood'] ??
+                addr['suburb'] ??
+                addr['quarter'] ??
+                addr['village'];
+            final city = addr['city'] ??
+                addr['town'] ??
+                addr['municipality'] ??
+                addr['state_district'] ??
+                addr['state'];
+            if (area != null && area.toString().trim().isNotEmpty) {
+              parts.add(area.toString().trim());
+            }
+            if (city != null &&
+                city.toString().trim().isNotEmpty &&
+                city.toString().trim() != area?.toString().trim()) {
+              parts.add(city.toString().trim());
+            }
+            if (parts.isNotEmpty) {
+              return parts.join(', ');
+            }
+          }
+          final display = decoded['display_name']?.toString().trim();
+          if (display != null && display.isNotEmpty) {
+            final segments = display
+                .split(',')
+                .map((s) => s.trim())
+                .where((s) => s.isNotEmpty)
+                .take(3)
+                .toList();
+            if (segments.isNotEmpty) {
+              return segments.join(', ');
+            }
+          }
+        }
+      }
+    } catch (_) {
+      // Silently ignore lookup failures; never fall back to raw coordinates.
+    }
+    return null;
   }
 }

@@ -1,11 +1,12 @@
-import 'package:ams_2/app/core/widgets/custom_screen_header.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 
 import '../../../core/utils/app_colors.dart';
 import '../../../core/utils/app_spaces.dart';
+import '../../../core/widgets/custom_screen_header.dart';
 import '../../../core/widgets/custom_state_view.dart';
+import '../../../core/widgets/employee_ambient_header.dart';
 import '../../../core/widgets/network_boundary_wrapper.dart';
 import '../controller/notification_controller.dart';
 import 'components/notification_filter_chip.dart';
@@ -22,176 +23,196 @@ class NotificationsView extends GetView<NotificationController> {
       onRetry: () => controller.loadNotifications(isRefresh: true),
       child: Scaffold(
         backgroundColor: AppColors.backgroundColor,
+        body: Stack(
+          children: [
+            // 1. Curved Ambient Gradient Header
+            EmployeeAmbientHeader(height: 220.h),
 
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-                child: CustomScreenHeader(
-                  title: 'Notifications',
-                  subtitle:
-                      'Filter and manage your notifications | ${controller.unreadCount.value} unread',
-                  actions: [
-                    // Mark all as read button
-                    Obx(() {
+            // 2. Sticky Header + Filter Bar + Scrollable Body
+            SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(14.w, 10.h, 14.w, 0),
+                    child: Obx(() {
+                      final unread = controller.unreadCount.value;
                       final isMarking = controller.isMarkingAllRead.value;
-                      final hasUnread = controller.unreadCount.value > 0;
-
-                      return IconButton(
-                        padding: EdgeInsets.zero,
-                        tooltip: 'Mark all as read',
-                        icon: isMarking
-                            ? SizedBox(
-                                width: 16.w,
-                                height: 16.w,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.w,
-                                  color: AppColors.primary,
-                                ),
-                              )
-                            : Icon(
-                                Icons.done_all_rounded,
-                                color: hasUnread
-                                    ? AppColors.secondary
-                                    : AppColors.subTextColor,
-                                size: 20.sp,
-                              ),
-                        onPressed: (!hasUnread || isMarking)
-                            ? null
-                            : controller.markAllAsRead,
-                      );
-                    }),
-
-                    // Preferences Screen Gear Button (Protected with Debounce & Double-Tap Guard)
-                    Obx(() {
+                      final hasUnread = unread > 0;
                       final isNavigating =
                           controller.isNavigatingToPreferences.value;
-                      return IconButton(
-                        tooltip: 'Notification Settings',
-                        icon: isNavigating
-                            ? SizedBox(
-                                width: 18.w,
-                                height: 18.w,
+
+                      return CustomScreenHeader(
+                        title: 'Notifications',
+                        subtitle:
+                            'Filter and manage your alerts • $unread unread',
+                        onBack: () => Get.back(),
+                        actions: [
+                          if (isMarking)
+                            Padding(
+                              padding: EdgeInsets.all(9.r),
+                              child: SizedBox(
+                                width: 18.r,
+                                height: 18.r,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.w,
                                   color: AppColors.primary,
                                 ),
-                              )
-                            : Icon(
-                                Icons.settings_outlined,
-                                color: AppColors.primary,
-                                size: 20.sp,
                               ),
-                        onPressed: isNavigating
-                            ? null
-                            : controller.navigateToPreferences,
+                            )
+                          else
+                            CustomScreenHeader.actionButton(
+                              icon: Icons.done_all_rounded,
+                              tooltip: 'Mark all as read',
+                              iconColor: hasUnread
+                                  ? AppColors.secondary
+                                  : AppColors.subTextColor,
+                              onTap: !hasUnread
+                                  ? () {}
+                                  : controller.markAllAsRead,
+                            ),
+                          AppSpaces.hSpace8,
+                          if (isNavigating)
+                            Padding(
+                              padding: EdgeInsets.all(9.r),
+                              child: SizedBox(
+                                width: 18.r,
+                                height: 18.r,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.w,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            )
+                          else
+                            CustomScreenHeader.actionButton(
+                              icon: Icons.settings_outlined,
+                              tooltip: 'Notification Settings',
+                              onTap: controller.navigateToPreferences,
+                            ),
+                        ],
                       );
                     }),
-                  ],
+                  ),
 
-                  onBack: () => Get.back(),
-                ),
-              ),
-              // 1. Filter Chips (All vs Unread)
-              _buildFilterSection(),
+                  AppSpaces.vSpace12,
 
-              // 2. Main Notifications List with Pull-to-Refresh
-              Expanded(
-                child: Obx(() {
-                  if (controller.isLoading.value &&
-                      controller.notifications.isEmpty) {
-                    return Center(
-                      child: CircularProgressIndicator(
-                        color: AppColors.primary,
-                        strokeWidth: 2.5.w,
-                      ),
-                    );
-                  }
+                  // 1. Filter Chips (All vs Unread)
+                  _buildFilterSection(),
 
-                  if (controller.notifications.isEmpty) {
-                    return RefreshIndicator(
-                      onRefresh: () =>
-                          controller.loadNotifications(isRefresh: true),
-                      color: AppColors.secondary,
-                      child: SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
-                        ),
-                        child: Container(
-                          height: 0.65.sh,
-                          alignment: Alignment.center,
-                          padding: EdgeInsets.symmetric(horizontal: 12.w),
-                          child: CustomStateView.empty(
-                            title: controller.selectedFilter.value == 'unread'
-                                ? 'All Caught Up!'
-                                : 'No Notifications Yet',
-                            message: controller.selectedFilter.value == 'unread'
-                                ? 'You have reviewed all incoming requests and alerts.'
-                                : 'When you receive request approvals, reminders, or team alerts, they will appear here.',
-                            buttonText: 'Refresh',
-                            onAction: () =>
-                                controller.loadNotifications(isRefresh: true),
+                  // 2. Main Notifications List with Pull-to-Refresh
+                  Expanded(
+                    child: Obx(() {
+                      if (controller.isLoading.value &&
+                          controller.notifications.isEmpty) {
+                        return Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.secondary,
+                            strokeWidth: 2.5.w,
                           ),
-                        ),
-                      ),
-                    );
-                  }
+                        );
+                      }
 
-                  return RefreshIndicator(
-                    onRefresh: () =>
-                        controller.loadNotifications(isRefresh: true),
-                    color: AppColors.secondary,
-                    child: ListView.builder(
-                      controller: controller.scrollController,
-                      physics: const AlwaysScrollableScrollPhysics(
-                        parent: BouncingScrollPhysics(),
-                      ),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 14.w,
-                        vertical: 12.h,
-                      ),
-                      itemCount:
-                          controller.notifications.length +
-                          (controller.isLoadingMore.value ? 1 : 0),
-                      itemBuilder: (context, index) {
-                        if (index == controller.notifications.length) {
-                          return Padding(
-                            padding: EdgeInsets.symmetric(vertical: 16.h),
-                            child: Center(
-                              child: SizedBox(
-                                width: 24.w,
-                                height: 24.w,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.w,
-                                  color: AppColors.primary,
+                      if (controller.notifications.isEmpty) {
+                        return LayoutBuilder(
+                          builder: (context, constraints) {
+                            return RefreshIndicator(
+                              onRefresh: () =>
+                                  controller.loadNotifications(isRefresh: true),
+                              color: AppColors.secondary,
+                              child: SingleChildScrollView(
+                                physics: const AlwaysScrollableScrollPhysics(
+                                  parent: BouncingScrollPhysics(),
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: constraints.maxHeight,
+                                  ),
+                                  child: Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 14.w,
+                                      ),
+                                      child: CustomStateView.empty(
+                                        title:
+                                            controller.selectedFilter.value ==
+                                                    'unread'
+                                                ? 'All Caught Up!'
+                                                : 'No Notifications Yet',
+                                        message: controller
+                                                    .selectedFilter.value ==
+                                                'unread'
+                                            ? 'You have reviewed all incoming requests and alerts.'
+                                            : 'When you receive request approvals, reminders, or team alerts, they will appear here.',
+                                        buttonText: 'Refresh',
+                                        onAction: () =>
+                                            controller.loadNotifications(
+                                              isRefresh: true,
+                                            ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          );
-                        }
-
-                        final item = controller.notifications[index];
-                        return NotificationTile(
-                          item: item,
-                          onTap: () => controller.onNotificationTap(item),
+                            );
+                          },
                         );
-                      },
-                    ),
-                  );
-                }),
+                      }
+
+                      return RefreshIndicator(
+                        onRefresh: () =>
+                            controller.loadNotifications(isRefresh: true),
+                        color: AppColors.secondary,
+                        child: ListView.builder(
+                          controller: controller.scrollController,
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 14.w,
+                            vertical: 10.h,
+                          ),
+                          itemCount: controller.notifications.length +
+                              (controller.isLoadingMore.value ? 1 : 0),
+                          itemBuilder: (context, index) {
+                            if (index == controller.notifications.length) {
+                              return Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16.h),
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 24.w,
+                                    height: 24.w,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.w,
+                                      color: AppColors.secondary,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+
+                            final item = controller.notifications[index];
+                            return NotificationTile(
+                              item: item,
+                              onTap: () => controller.onNotificationTap(item),
+                            );
+                          },
+                        ),
+                      );
+                    }),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget _buildFilterSection() {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 6.h),
       child: Obx(() {
         final current = controller.selectedFilter.value;
         final unread = controller.unreadCount.value;

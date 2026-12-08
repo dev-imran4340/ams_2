@@ -301,7 +301,7 @@ class _SelfiePunchSheetState extends State<SelfiePunchSheet> {
                       if (_isCapturing)
                         Container(
                           color: Colors.black45,
-                          child: const Center(
+                          child: Center(
                             child: CircularProgressIndicator(
                               color: AppColors.secondary,
                             ),
@@ -381,7 +381,7 @@ class _SelfiePunchSheetState extends State<SelfiePunchSheet> {
                         height: 64.r,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: const LinearGradient(
+                          gradient: LinearGradient(
                             colors: [AppColors.primary, AppColors.secondary],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,

@@ -441,7 +441,7 @@ class CreateTaskBottomSheet extends GetView<TaskController> {
                   child: SizedBox(
                     width: 22.r,
                     height: 22.r,
-                    child: const CircularProgressIndicator(
+                    child: CircularProgressIndicator(
                       color: AppColors.secondary,
                       strokeWidth: 2.2,
                     ),

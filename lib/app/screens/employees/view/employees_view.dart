@@ -34,7 +34,7 @@ class DepartmentEmployeesView extends GetView<DepartmentEmployeesController> {
                 height: controller.isCompanyMode.value ? 240.h : 230.h,
                 borderRadius: 20.r,
                 gradientColors: controller.isCompanyMode.value
-                    ? const [
+                    ? [
                         AppColors.primary,
                         AppColors.primary,
                         AppColors.primary,

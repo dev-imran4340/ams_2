@@ -20,6 +20,7 @@ class ApprovalController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxBool isLoadingDetails = false.obs;
   final RxBool isActionLoading = false.obs;
+  final RxnString activeAction = RxnString(); // 'approve', 'reject', 'cancel'
 
   /// Active Approvals Box filter ('waiting', 'mine', 'pending', 'decided')
   final RxString selectedBox = 'waiting'.obs;
@@ -167,6 +168,7 @@ class ApprovalController extends GetxController {
 
     try {
       isActionLoading.value = true;
+      activeAction.value = 'approve';
       HapticFeedback.mediumImpact();
 
       final updated = await repo.approveRequest(id, comment: comment);
@@ -196,6 +198,7 @@ class ApprovalController extends GetxController {
       }
     } finally {
       isActionLoading.value = false;
+      activeAction.value = null;
     }
   }
 
@@ -231,6 +234,7 @@ class ApprovalController extends GetxController {
 
     try {
       isActionLoading.value = true;
+      activeAction.value = 'reject';
       HapticFeedback.mediumImpact();
 
       final updated = await repo.rejectRequest(id, comment: trimmed);
@@ -260,6 +264,7 @@ class ApprovalController extends GetxController {
       }
     } finally {
       isActionLoading.value = false;
+      activeAction.value = null;
     }
   }
 
@@ -269,6 +274,7 @@ class ApprovalController extends GetxController {
 
     try {
       isActionLoading.value = true;
+      activeAction.value = 'cancel';
       HapticFeedback.mediumImpact();
 
       final updated = await repo.cancelRequest(id);
@@ -298,6 +304,7 @@ class ApprovalController extends GetxController {
       }
     } finally {
       isActionLoading.value = false;
+      activeAction.value = null;
     }
   }
 

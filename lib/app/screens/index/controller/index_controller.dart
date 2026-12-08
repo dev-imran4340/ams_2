@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../api/app_preferences.dart';
-import '../../../core/widgets/custom_snackbar.dart';
 import '../../../routes/app_routes.dart';
 import '../../approvals/view/approvals_inbox_view.dart';
 import '../../assets/view/assets_view.dart';
@@ -54,9 +53,6 @@ class IndexController extends GetxController with WidgetsBindingObserver {
 
   // Set of tab indices visited / loaded so far (ensures true lazy initialization)
   final RxSet<int> loadedTabIndexes = <int>{0}.obs;
-
-  // Double back-press timestamp tracking for graceful exit
-  DateTime? _lastBackPressTime;
 
   // Identity & Session Observables (from GET /me)
   final RxBool isLoadingMe = false.obs;
@@ -490,23 +486,12 @@ class IndexController extends GetxController with WidgetsBindingObserver {
       return false;
     }
 
-    final now = DateTime.now();
-    if (_lastBackPressTime == null ||
-        now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
-      _lastBackPressTime = now;
-      CustomSnackbar.showInfo(
-        message: 'Press back again to exit application',
-      );
-      return false;
-    }
-
     return true;
   }
 
   @override
   void onClose() {
     WidgetsBinding.instance.removeObserver(this);
-    _lastBackPressTime = null;
     super.onClose();
   }
 }
