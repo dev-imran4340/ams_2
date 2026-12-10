@@ -32,7 +32,12 @@ DateTime? parseFlexibleDateTime(dynamic value) {
       if (isAm && h == 12) h = 0;
 
       final now = DateTime.now();
-      return DateTime(now.year, now.month, now.day, h, m, s);
+      var result = DateTime(now.year, now.month, now.day, h, m, s);
+      // Overnight shifts: a time-only value far in the future belongs to yesterday
+      if (result.difference(now).inHours >= 1) {
+        result = result.subtract(const Duration(days: 1));
+      }
+      return result;
     }
   } catch (_) {}
 
@@ -342,9 +347,7 @@ class TodayAttendanceModel {
         }
       }
     }
-    if (breakMinutes > 0) {
-      return breakMinutes;
-    }
+    // NOTE: `breakMinutes` is break TAKEN, not allowed quota — never use it as allowance.
     return 0;
   }
 

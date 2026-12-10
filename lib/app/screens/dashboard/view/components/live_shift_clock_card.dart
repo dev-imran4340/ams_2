@@ -1,12 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 
-import '../../../../api/app_preferences.dart';
 import '../../../../core/utils/app_colors.dart';
 import '../../../../core/utils/app_spaces.dart';
 import '../../../../core/utils/app_text_styles.dart';
@@ -14,6 +12,7 @@ import '../../../../core/widgets/custom_card.dart';
 import '../../../../core/widgets/custom_snackbar.dart';
 import '../../../../routes/app_routes.dart';
 import '../../controller/dashboard_controller.dart';
+import '../../model/dashboard_model.dart';
 import 'attendance_slider_button.dart';
 
 class LiveShiftClockCard extends GetView<DashboardController> {
@@ -24,8 +23,8 @@ class LiveShiftClockCard extends GetView<DashboardController> {
     return Obx(() {
       final today = controller.dashboardData.value?.todayAttendance;
       final shift = today?.shift;
-      final shiftName = shift?.name ?? today?.shiftName ?? 'Day Shift';
-      final shiftCode = shift?.code ?? 'DAY';
+      final shiftName = shift?.name ?? today?.shiftName ?? '--';
+      final shiftCode = shift?.code;
       final isCheckedIn = today?.isCheckedIn ?? false;
       final isOnBreak = today?.isOnBreak ?? false;
       final isCheckedOut =
@@ -71,8 +70,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                   child: InkWell(
                     onTap: () {
                       HapticFeedback.lightImpact();
-                      if (AppPreferences.hasModule('attendance') &&
-                          AppPreferences.hasPermission('attendance.view')) {
+                      if (controller.canViewSchedule) {
                         Get.toNamed(Routes.SCHEDULE);
                       } else {
                         CustomSnackbar.showWarning(
@@ -105,7 +103,9 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                           AppSpaces.hSpace6,
                           Flexible(
                             child: Text(
-                              '$shiftName ($shiftCode)',
+                              shiftCode != null && shiftCode.isNotEmpty
+                                  ? '$shiftName ($shiftCode)'
+                                  : shiftName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTextStyles.text10.copyWith(
@@ -209,7 +209,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                       ),
                       AppSpaces.vSpace2,
                       Text(
-                        '${today?.shiftTiming ?? "09:00 - 17:00"} (${today?.plannedHoursFormatted ?? "7h 00m"})',
+                        '${today?.shiftTiming ?? "--:--"} (${today?.plannedHoursFormatted ?? "--"})',
                         style: AppTextStyles.text12.copyWith(
                           fontWeight: FontWeight.bold,
                           color: AppColors.textColor,
@@ -236,8 +236,8 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                         Text(
                           isOnBreak
                               ? '${controller.elapsedBreakHoursMinutes.value} Active'
-                              : (today != null && today.breakMinutes > 0
-                                    ? '${today.breakMinutes}m Logged'
+                              : (controller.breakUsageLabel.value.isNotEmpty
+                                    ? controller.breakUsageLabel.value
                                     : 'Allowed'),
                           style: AppTextStyles.text12.copyWith(
                             fontWeight: FontWeight.bold,
@@ -263,7 +263,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
   }
 
   /// Verification Requirements Strip showing server-driven policy requirements
-  Widget _buildRequirementsStrip(dynamic today) {
+  Widget _buildRequirementsStrip(TodayAttendanceModel? today) {
     final requires = today?.requires;
     final bool positionReq = requires?.position == true;
     final bool photoReq = requires?.photo == true;
@@ -342,7 +342,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
   /// Foreground Left: Hours & Minutes timer with micro live-clock & status
   /// Foreground Right: Sleek start/end break button
   Widget _buildCombinedTimerAndBreakCard({
-    required dynamic today,
+    required TodayAttendanceModel? today,
     required bool isCheckedIn,
     required bool isOnBreak,
     required bool isCheckedOut,
@@ -377,7 +377,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
       statusSubtitle = 'Ended at $outTime$otStr';
     } else {
       activeTimerColor = AppColors.subTextColor;
-      statusSubtitle = 'Target: ${today?.plannedHoursFormatted ?? "7h 00m"}';
+      statusSubtitle = 'Target: ${today?.plannedHoursFormatted ?? "--"}';
     }
 
     final bool showBreaks = today != null && today.usesBreaks;
@@ -453,7 +453,9 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                 ),
                 AppSpaces.vSpace8,
                 if (showBreaks)
-                  Text(
+                  Padding(
+                    padding: EdgeInsets.only(left: 12.w),
+                    child: Text(
                     sec,
                     style: AppTextStyles.text12.copyWith(
                       fontWeight: FontWeight.w900,
@@ -464,7 +466,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                           .withValues(alpha: 0.15),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  )
+                  ))
                 else
                   Center(
                     child: Text(
@@ -489,7 +491,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
           // Foreground: Perfectly Centered Timer Display (Hours : Minutes : Seconds)
           Positioned(
             top: 90.h,
-            left: showBreaks ? -14.w : 14.w,
+            left: showBreaks ? 0 : 14.w,
             right: showBreaks ? 110.w : 14.w,
             child: Center(
               child: Obx(() {
@@ -510,11 +512,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                             fontSize: 54.sp,
                             fontWeight: FontWeight.w800,
                             height: 0.9,
-                            color: isCheckedIn || isOnBreak
-                                ? (isOnBreak
-                                      ? AppColors.warning
-                                      : AppColors.secondary)
-                                : AppColors.subTextColor,
+                            color: activeTimerColor,
                             letterSpacing: 1.2,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -547,7 +545,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                           height: 5.r,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: AppColors.secondary,
+                            color: activeTimerColor,
                           ),
                         ),
                         AppSpaces.hSpace6,
@@ -557,7 +555,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.text12.copyWith(
-                              color: AppColors.secondary,
+                              color: activeTimerColor,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -686,7 +684,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
 
   /// Modern Circular Break Action Disc (Built to match user reference screenshot)
   Widget _buildInlineBreakButton({
-    required dynamic today,
+    required TodayAttendanceModel? today,
     required bool isCheckedIn,
     required bool isOnBreak,
   }) {
@@ -713,30 +711,11 @@ class LiveShiftClockCard extends GetView<DashboardController> {
         color: Colors.transparent,
         child: InkWell(
           onTap: () {
-            if (kDebugMode) {
-              debugPrint(
-                '>>> [LiveShiftClockCard -> BreakButton] TAPPED | isPermittedByServer: $isPermittedByServer, isCheckedIn: $isCheckedIn, isOnBreak: $isOnBreak, isLoading: $isLoading',
-              );
-            }
             HapticFeedback.lightImpact();
-            if (!isPermittedByServer) {
-              if (isCheckedIn && !isOnBreak) {
-                CustomSnackbar.showInfo(
-                  message: 'Breaks are not permitted during overtime hours. Please swipe to check out to pause.',
-                );
-              } else {
-                final refusalMsg = isOnBreak
-                    ? (today?.refusals['break_end']?.message ??
-                          'Ending break is not allowed right now.')
-                    : (today?.refusals['break_start']?.message ??
-                          'Taking a break is not allowed right now.');
-                CustomSnackbar.showInfo(message: refusalMsg);
-              }
-              return;
-            }
-            if (!isCheckedIn && !isOnBreak) {
+            if (today == null) return;
+            if (!isPermittedByServer || (!isCheckedIn && !isOnBreak)) {
               CustomSnackbar.showInfo(
-                message: 'Please check in first to take a break.',
+                message: controller.breakRefusalMessage(today),
               );
               return;
             }
@@ -818,7 +797,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                                 spreadRadius: 1.r,
                               ),
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
+                                color: AppColors.primary.withValues(alpha: 0.25),
                                 blurRadius: 6.r,
                                 offset: Offset(0, 2.h),
                               ),
@@ -832,7 +811,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                               height: 16.r,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.2.w,
-                                color: Colors.white,
+                                color: AppColors.white,
                               ),
                             ),
                           )
@@ -843,7 +822,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                                 icon,
                                 size: 15.sp,
                                 color: canInteract
-                                    ? Colors.white
+                                    ? AppColors.white
                                     : AppColors.subTextColor.withValues(
                                         alpha: 0.45,
                                       ),
@@ -857,7 +836,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 1.1,
                                   color: canInteract
-                                      ? Colors.white
+                                      ? AppColors.white
                                       : AppColors.subTextColor.withValues(
                                           alpha: 0.45,
                                         ),
@@ -977,7 +956,7 @@ class _CyberRadarArcPainter extends CustomPainter {
     canvas.drawCircle(tipCenter, 3.r, tipGlow);
 
     final tipDot = Paint()
-      ..color = Colors.white
+      ..color = AppColors.white
       ..style = PaintingStyle.fill;
     canvas.drawCircle(tipCenter, 1.8.r, tipDot);
   }

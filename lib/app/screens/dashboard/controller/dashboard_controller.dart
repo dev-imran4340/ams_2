@@ -80,6 +80,24 @@ class DashboardController extends GetxController {
     }
   }
 
+  /// Server-driven access to the work schedule screen (View must not read AppPreferences)
+  bool get canViewSchedule =>
+      AppPreferences.hasModule('attendance') &&
+      AppPreferences.hasPermission('attendance.view');
+
+  /// Resolves the server refusal message for a disallowed break action.
+  String breakRefusalMessage(TodayAttendanceModel today) {
+    final key = today.isOnBreak ? 'break_end' : 'break_start';
+    final serverMsg = today.refusals[key]?.message;
+    if (serverMsg != null && serverMsg.isNotEmpty) return serverMsg;
+    if (!today.isCheckedIn && !today.isOnBreak) {
+      return 'Please check in first to take a break.';
+    }
+    return today.isOnBreak
+        ? 'Ending break is not allowed right now.'
+        : 'Taking a break is not allowed right now.';
+  }
+
   /// Starts 1-second periodic timer for real-time clock & running shift duration
   void _startLiveClock() {
     _updateClock();
@@ -213,10 +231,10 @@ class DashboardController extends GetxController {
       // When live total is calculated:
       // If server baseline workedMinutes is significantly higher (e.g. earlier unlisted historical sessions),
       // we maintain the baseline while ensuring the live seconds tick seamlessly!
+      // Segments are the precise source of truth. Do NOT override with server
+      // `worked_minutes`: it may already include paid break time, and the allowed
+      // break is added again in _updateRunningShiftTimer (double counting).
       if (totalNetWorkSeconds > 0) {
-        if (today.workedMinutes * 60 > totalNetWorkSeconds + 120) {
-          return (today.workedMinutes * 60) + (totalNetWorkSeconds % 60);
-        }
         return totalNetWorkSeconds;
       }
     }
@@ -387,6 +405,21 @@ class DashboardController extends GetxController {
     final int workSeconds = netWorkSeconds + includedBreakSeconds;
 
     // Update Break Usage & Extra Break status observables for the UI under the break icon
+    // Seconds of the currently running break (excluded from the frozen "paused at" value)
+    int activeBreakSeconds = 0;
+    if (today.isOnBreak) {
+      final bStart = today.breakStartDateTime ??
+          (today.breakSince != null ? _parseTimeToday(today.breakSince!) : null);
+      final now = DateTime.now();
+      if (bStart != null && now.isAfter(bStart)) {
+        activeBreakSeconds =
+            math.min(breakSeconds, now.difference(bStart).inSeconds);
+      }
+    }
+    final int completedBreakSeconds = breakSeconds - activeBreakSeconds;
+    final int pausedSeconds =
+        netWorkSeconds + math.min(completedBreakSeconds, allowedBreakSeconds);
+
     final String usedStr = _formatCompactDuration(breakSeconds);
     if (allowedBreakSeconds > 0) {
       final String allowedStr = _formatCompactDuration(allowedBreakSeconds);
@@ -420,7 +453,8 @@ class DashboardController extends GetxController {
     elapsedBreakTimer.value = '${bHours}h ${bMinutes}m ${bSec}s';
     elapsedBreakHoursMinutes.value = '$bHours:$bMinutes';
     elapsedBreakSeconds.value = bSec;
-    pausedWorkDuration.value = '${int.parse(wHours)}h ${wMinutes}m';
+    pausedWorkDuration.value =
+        '${pausedSeconds ~/ 3600}h ${((pausedSeconds % 3600) ~/ 60).toString().padLeft(2, '0')}m';
 
     // Case 1: Employee is NOT checked in
     if (!today.isCheckedIn) {
@@ -708,17 +742,9 @@ class DashboardController extends GetxController {
     }
 
     if (!allowed.contains(punchKind)) {
-      if (currentAttendance.isCheckedIn && !isOnBreak) {
-        CustomSnackbar.showInfo(
-          message: 'Breaks are not permitted during overtime hours. Please swipe to check out to pause.',
-        );
-      } else {
-        final refusal = currentAttendance.refusals[punchKind]?.message ??
-            (isOnBreak
-                ? 'Ending break is not allowed right now.'
-                : 'Taking a break is not allowed right now.');
-        CustomSnackbar.showError(message: refusal);
-      }
+      CustomSnackbar.showError(
+        message: breakRefusalMessage(currentAttendance),
+      );
       return;
     }
 
