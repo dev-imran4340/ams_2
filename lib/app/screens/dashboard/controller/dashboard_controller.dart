@@ -46,6 +46,8 @@ class DashboardController extends GetxController {
   final RxString elapsedBreakTimer = '00:00:00'.obs;
   final RxString elapsedBreakHoursMinutes = '00:00'.obs;
   final RxString elapsedBreakSeconds = '00'.obs;
+  final RxBool isAfterShiftEnd = false.obs;
+  final RxString afterShiftElapsed = ''.obs;
   final RxString pausedWorkDuration = '0h 00m'.obs;
   final RxString breakUsageLabel = ''.obs;
   final RxString extraBreakLabel = ''.obs;
@@ -153,6 +155,32 @@ class DashboardController extends GetxController {
     liveDate.value = '$dayName, ${now.day} $monthName ${now.year}';
   }
 
+  /// Resolves the scheduled shift end DateTime for [today], handling overnight shifts.
+  DateTime? _resolveShiftEndDateTime(TodayAttendanceModel today, DateTime referenceNow) {
+    final shift = today.shift;
+    if (shift == null || shift.ends.isEmpty) return null;
+    final anchor = today.firstInDateTime ?? today.checkInDateTime ?? referenceNow;
+    final endParts = shift.ends.split(':');
+    if (endParts.length < 2) return null;
+    final endH = int.tryParse(endParts[0]);
+    final endM = int.tryParse(endParts[1]);
+    if (endH == null || endM == null) return null;
+
+    var shiftEnd = DateTime(anchor.year, anchor.month, anchor.day, endH, endM);
+    final startParts = shift.starts.split(':');
+    if (startParts.length >= 2) {
+      final startH = int.tryParse(startParts[0]);
+      final startM = int.tryParse(startParts[1]);
+      if (startH != null && startM != null) {
+        final shiftStart = DateTime(anchor.year, anchor.month, anchor.day, startH, startM);
+        if (shift.overnight || shiftEnd.isBefore(shiftStart)) {
+          shiftEnd = shiftEnd.add(const Duration(days: 1));
+        }
+      }
+    }
+    return shiftEnd;
+  }
+
   /// Deep, mathematically accurate calculation of total shift worked seconds.
   /// Seamlessly handles all real-world check-in / check-out edge cases:
   /// 1. App killed and reopened hours later (calculates exact seconds from timestamps).
@@ -163,6 +191,13 @@ class DashboardController extends GetxController {
   /// 6. Shift finished/ended (stops ticking, freezes at total completed time with "(Done)").
   int _calculateShiftWorkedSeconds(TodayAttendanceModel today) {
     final now = DateTime.now();
+    final shiftEnd = _resolveShiftEndDateTime(today, now);
+    // Cap active work calculation at shift end so the normal shift timer
+    // does not inflate past scheduled hours before the server finalizes overtime.
+    final DateTime effectiveNow =
+        (today.isCheckedIn && shiftEnd != null && now.isAfter(shiftEnd))
+            ? shiftEnd
+            : now;
 
     // 1. Primary Strategy: Calculate from individual attendance timeline segments (Precision standard)
     if (today.segments.isNotEmpty) {
@@ -172,7 +207,7 @@ class DashboardController extends GetxController {
         if (s.kind.toLowerCase() == 'break') {
           final bStart = s.startsAt ?? _parseTimeToday(s.starts ?? '');
           if (bStart != null) {
-            final bEnd = s.endsAt ?? _parseTimeToday(s.ends ?? '') ?? (today.isOnBreak ? now : bStart);
+            final bEnd = s.endsAt ?? _parseTimeToday(s.ends ?? '') ?? (today.isOnBreak ? effectiveNow : bStart);
             if (bEnd.isAfter(bStart)) {
               breakIntervals.add(_TimeInterval(bStart, bEnd));
             }
@@ -192,7 +227,7 @@ class DashboardController extends GetxController {
         if (s.endsAt == null && (s.ends == null || s.ends == '--:--')) {
           hasActiveWorkSegment = true;
         }
-        final wEnd = s.endsAt ?? _parseTimeToday(s.ends ?? '') ?? (today.isCheckedIn ? now : wStart);
+        final wEnd = s.endsAt ?? _parseTimeToday(s.ends ?? '') ?? (today.isCheckedIn ? effectiveNow : wStart);
         if (!wEnd.isAfter(wStart)) continue;
 
         final int grossWork = wEnd.difference(wStart).inSeconds;
@@ -214,12 +249,12 @@ class DashboardController extends GetxController {
       // Fallback: If checked in but no open work segment was marked, add elapsed time from checkInDateTime
       if (!hasActiveWorkSegment && today.isCheckedIn) {
         final activeStart = today.checkInDateTime ?? today.firstInDateTime;
-        if (activeStart != null && now.isAfter(activeStart)) {
-          int activeGross = now.difference(activeStart).inSeconds;
+        if (activeStart != null && effectiveNow.isAfter(activeStart)) {
+          int activeGross = effectiveNow.difference(activeStart).inSeconds;
           int activeBreakDeduction = 0;
           for (final b in breakIntervals) {
             final overlapStart = activeStart.isAfter(b.start) ? activeStart : b.start;
-            final overlapEnd = now.isBefore(b.end) ? now : b.end;
+            final overlapEnd = effectiveNow.isBefore(b.end) ? effectiveNow : b.end;
             if (overlapEnd.isAfter(overlapStart)) {
               activeBreakDeduction += overlapEnd.difference(overlapStart).inSeconds;
             }
@@ -256,8 +291,8 @@ class DashboardController extends GetxController {
       }
 
       final start = today.firstInDateTime ?? today.checkInDateTime;
-      if (start != null && now.isAfter(start)) {
-        final grossDiff = now.difference(start).inSeconds;
+      if (start != null && effectiveNow.isAfter(start)) {
+        final grossDiff = effectiveNow.difference(start).inSeconds;
         final netDiff = math.max(0, grossDiff - breakSec);
         if (netDiff > 0) {
           if (baseSeconds > netDiff + 120) {
@@ -393,7 +428,20 @@ class DashboardController extends GetxController {
       extraBreakLabel.value = '';
       isBreakExceeded.value = false;
       breakProgress.value = 0.0;
+      isAfterShiftEnd.value = false;
+      afterShiftElapsed.value = '';
       return;
+    }
+
+    final now = DateTime.now();
+    final shiftEnd = _resolveShiftEndDateTime(today, now);
+    if (today.isCheckedIn && shiftEnd != null && now.isAfter(shiftEnd)) {
+      isAfterShiftEnd.value = true;
+      afterShiftElapsed.value =
+          '+${_formatCompactDuration(now.difference(shiftEnd).inSeconds)}';
+    } else {
+      isAfterShiftEnd.value = false;
+      afterShiftElapsed.value = '';
     }
 
     final int netWorkSeconds = _calculateShiftWorkedSeconds(today);

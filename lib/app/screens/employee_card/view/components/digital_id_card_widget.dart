@@ -410,8 +410,9 @@ class DigitalIdCardWidget extends GetView<EmployeeCardController> {
   /// Back Face: Official Terms, Company Address & Contact Information matching official PDF
   Widget _buildBackFace(EmployeeCardDetails card) {
     final company = card.company;
-    final address = company.address ?? 'test ad 1, Islamabad, 44000';
-    final phone = company.phone ?? card.phone ?? '03155109822';
+    final address = (company.address ?? '').trim();
+    final phone = (company.phone ?? card.phone ?? '').trim();
+    final companyEmail = (company.email ?? '').trim();
 
     return Container(
       width: 275.w,
@@ -476,33 +477,35 @@ class DigitalIdCardWidget extends GetView<EmployeeCardController> {
                           ),
                         ),
 
-                        AppSpaces.vSpace8,
+                        if (address.isNotEmpty) ...[
+                          AppSpaces.vSpace8,
 
-                        // Location Address
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.location_on_rounded,
-                              size: 13.sp,
-                              color: AppColors.subTextColor,
-                            ),
-                            AppSpaces.hSpace4,
-                            Flexible(
-                              child: Text(
-                                address,
-                                maxLines: 2,
-                                textAlign: TextAlign.center,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTextStyles.text10.copyWith(
-                                  color: AppColors.subTextColor,
-                                  fontWeight: FontWeight.w500,
+                          // Location Address
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.location_on_rounded,
+                                size: 13.sp,
+                                color: AppColors.subTextColor,
+                              ),
+                              AppSpaces.hSpace4,
+                              Flexible(
+                                child: Text(
+                                  address,
+                                  maxLines: 2,
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.text10.copyWith(
+                                    color: AppColors.subTextColor,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
 
@@ -541,43 +544,51 @@ class DigitalIdCardWidget extends GetView<EmployeeCardController> {
                     // Bottom Contact Footer Block
                     Column(
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.phone_rounded,
-                              size: 12.sp,
-                              color: AppColors.textColor,
-                            ),
-                            AppSpaces.hSpace6,
-                            Text(
-                              phone,
-                              style: AppTextStyles.text10.copyWith(
-                                fontWeight: FontWeight.bold,
+                        if (phone.isNotEmpty)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.phone_rounded,
+                                size: 12.sp,
                                 color: AppColors.textColor,
                               ),
-                            ),
-                          ],
-                        ),
-                        AppSpaces.vSpace4,
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.email_outlined,
-                              size: 12.sp,
-                              color: AppColors.subTextColor,
-                            ),
-                            AppSpaces.hSpace6,
-                            Text(
-                              'siddique.softech@gmail.com',
-                              style: AppTextStyles.text10.copyWith(
+                              AppSpaces.hSpace6,
+                              Text(
+                                phone,
+                                style: AppTextStyles.text10.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (phone.isNotEmpty && companyEmail.isNotEmpty)
+                          AppSpaces.vSpace4,
+                        if (companyEmail.isNotEmpty)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.email_outlined,
+                                size: 12.sp,
                                 color: AppColors.subTextColor,
                               ),
-                            ),
-                          ],
-                        ),
-                        AppSpaces.vSpace8,
+                              AppSpaces.hSpace6,
+                              Flexible(
+                                child: Text(
+                                  companyEmail,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTextStyles.text10.copyWith(
+                                    color: AppColors.subTextColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (phone.isNotEmpty || companyEmail.isNotEmpty)
+                          AppSpaces.vSpace8,
                         Text(
                           card.cardSubtitle,
                           style: AppTextStyles.text10.copyWith(

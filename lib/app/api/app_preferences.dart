@@ -353,6 +353,12 @@ class AppPreferences {
   static String? get companyId => company?['id']?.toString();
   static String? get companyCode => company?['code']?.toString();
   static String? get companyName => company?['name']?.toString();
+  static String? get companyEmail =>
+      (company?['email'] ??
+              company?['company_email'] ??
+              company?['support_email'] ??
+              company?['contact_email'])
+          ?.toString();
 
   // --- Full Identity Session Hydration (from GET /me) ---
 

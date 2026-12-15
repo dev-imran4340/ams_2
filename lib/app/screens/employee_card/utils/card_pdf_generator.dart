@@ -211,8 +211,9 @@ class CardPdfGenerator {
         pageFormat: cardPageFormat,
         build: (pw.Context context) {
           final company = card.company;
-          final address = company.address ?? 'test ad 1, Islamabad, 44000';
-          final phone = company.phone ?? card.phone ?? '03155109822';
+          final address = (company.address ?? '').trim();
+          final phone = (company.phone ?? card.phone ?? '').trim();
+          final companyEmail = (company.email ?? '').trim();
 
           return pw.Container(
             width: 270,
@@ -253,33 +254,35 @@ class CardPdfGenerator {
                               height: 32,
                             ),
 
-                            pw.SizedBox(height: 8),
+                            if (address.isNotEmpty) ...[
+                              pw.SizedBox(height: 8),
 
-                            // Location Address
-                            pw.Row(
-                              mainAxisAlignment: pw.MainAxisAlignment.center,
-                              crossAxisAlignment: pw.CrossAxisAlignment.start,
-                              children: [
-                                pw.SvgImage(
-                                  svg:
-                                      '<svg viewBox="0 0 24 24" width="10" height="10" fill="#64748b"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>',
-                                  width: 10,
-                                  height: 10,
-                                ),
-                                pw.SizedBox(width: 4),
-                                pw.Flexible(
-                                  child: pw.Text(
-                                    address,
-                                    textAlign: pw.TextAlign.center,
-                                    maxLines: 2,
-                                    style: pw.TextStyle(
-                                      fontSize: 8.5,
-                                      color: PdfColor.fromHex('64748b'),
+                              // Location Address
+                              pw.Row(
+                                mainAxisAlignment: pw.MainAxisAlignment.center,
+                                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                                children: [
+                                  pw.SvgImage(
+                                    svg:
+                                        '<svg viewBox="0 0 24 24" width="10" height="10" fill="#64748b"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>',
+                                    width: 10,
+                                    height: 10,
+                                  ),
+                                  pw.SizedBox(width: 4),
+                                  pw.Flexible(
+                                    child: pw.Text(
+                                      address,
+                                      textAlign: pw.TextAlign.center,
+                                      maxLines: 2,
+                                      style: pw.TextStyle(
+                                        fontSize: 8.5,
+                                        color: PdfColor.fromHex('64748b'),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
 
@@ -317,51 +320,55 @@ class CardPdfGenerator {
                           ),
                         ),
 
-                        // Bottom Section: Phone, Email, Issuance Subtitle
+                        // Bottom Section: Phone, Company Email, Issuance Subtitle
                         pw.Column(
                           crossAxisAlignment: pw.CrossAxisAlignment.center,
                           children: [
-                            pw.Row(
-                              mainAxisAlignment: pw.MainAxisAlignment.center,
-                              children: [
-                                pw.SvgImage(
-                                  svg:
-                                      '<svg viewBox="0 0 24 24" width="9" height="9" fill="#1e293b"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>',
-                                  width: 9,
-                                  height: 9,
-                                ),
-                                pw.SizedBox(width: 5),
-                                pw.Text(
-                                  phone,
-                                  style: pw.TextStyle(
-                                    fontSize: 8.5,
-                                    fontWeight: pw.FontWeight.bold,
-                                    color: PdfColor.fromHex('1e293b'),
+                            if (phone.isNotEmpty)
+                              pw.Row(
+                                mainAxisAlignment: pw.MainAxisAlignment.center,
+                                children: [
+                                  pw.SvgImage(
+                                    svg:
+                                        '<svg viewBox="0 0 24 24" width="9" height="9" fill="#1e293b"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>',
+                                    width: 9,
+                                    height: 9,
                                   ),
-                                ),
-                              ],
-                            ),
-                            pw.SizedBox(height: 4),
-                            pw.Row(
-                              mainAxisAlignment: pw.MainAxisAlignment.center,
-                              children: [
-                                pw.SvgImage(
-                                  svg:
-                                      '<svg viewBox="0 0 24 24" width="9" height="9" fill="#64748b"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>',
-                                  width: 9,
-                                  height: 9,
-                                ),
-                                pw.SizedBox(width: 5),
-                                pw.Text(
-                                  'siddique.softech@gmail.com',
-                                  style: pw.TextStyle(
-                                    fontSize: 8,
-                                    color: PdfColor.fromHex('64748b'),
+                                  pw.SizedBox(width: 5),
+                                  pw.Text(
+                                    phone,
+                                    style: pw.TextStyle(
+                                      fontSize: 8.5,
+                                      fontWeight: pw.FontWeight.bold,
+                                      color: PdfColor.fromHex('1e293b'),
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
-                            pw.SizedBox(height: 8),
+                                ],
+                              ),
+                            if (phone.isNotEmpty && companyEmail.isNotEmpty)
+                              pw.SizedBox(height: 4),
+                            if (companyEmail.isNotEmpty)
+                              pw.Row(
+                                mainAxisAlignment: pw.MainAxisAlignment.center,
+                                children: [
+                                  pw.SvgImage(
+                                    svg:
+                                        '<svg viewBox="0 0 24 24" width="9" height="9" fill="#64748b"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>',
+                                    width: 9,
+                                    height: 9,
+                                  ),
+                                  pw.SizedBox(width: 5),
+                                  pw.Text(
+                                    companyEmail,
+                                    style: pw.TextStyle(
+                                      fontSize: 8,
+                                      color: PdfColor.fromHex('64748b'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            if (phone.isNotEmpty || companyEmail.isNotEmpty)
+                              pw.SizedBox(height: 8),
                             pw.Row(
                               mainAxisAlignment: pw.MainAxisAlignment.center,
                               children: [

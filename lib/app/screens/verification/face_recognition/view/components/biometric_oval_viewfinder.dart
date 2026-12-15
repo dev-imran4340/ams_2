@@ -17,13 +17,19 @@ class BiometricOvalViewfinder extends GetView<FaceRecognitionController> {
       builder: (context, constraints) {
         final screenW = constraints.maxWidth;
         final screenH = constraints.maxHeight;
+        final mediaPadding = MediaQuery.of(context).padding;
 
-        final ovalWidth = 250.w;
-        final ovalHeight = 300.h;
+        // Reserve space for the top header and bottom telemetry card so the oval
+        // and guidance pill never overlap or hide behind them on small devices.
+        final topSafe = mediaPadding.top + 72.h;
+        final bottomSafe = mediaPadding.bottom + 200.h;
+        final availableH = (screenH - topSafe - bottomSafe).clamp(220.h, 420.h);
 
-        // Centered in visible window below header
+        final ovalHeight = (availableH * 0.74).clamp(180.h, 290.h);
+        final ovalWidth = (ovalHeight * 0.83).clamp(150.w, 250.w);
+
         final centerX = screenW / 2;
-        final centerY = screenH * 0.36;
+        final centerY = topSafe + (ovalHeight / 2) + 8.h;
 
         final ovalRect = Rect.fromCenter(
           center: Offset(centerX, centerY),
@@ -232,7 +238,7 @@ class BiometricOvalViewfinder extends GetView<FaceRecognitionController> {
             Positioned(
               left: 20.w,
               right: 20.w,
-              top: centerY + (ovalHeight / 2) + 20.h,
+              top: centerY + (ovalHeight / 2) + 14.h,
               child: Center(
                 child: Obx(() {
                   final isSuccess = controller.isMatchSuccess.value;

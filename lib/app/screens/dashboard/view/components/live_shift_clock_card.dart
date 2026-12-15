@@ -356,15 +356,21 @@ class LiveShiftClockCard extends GetView<DashboardController> {
       statusSubtitle =
           'On Break • Shift Paused at ${controller.pausedWorkDuration.value}';
     } else if (isCheckedIn) {
-      activeTimerColor = AppColors.secondary;
-      final latestIn = today?.latestCheckInTime;
-      if (latestIn != null &&
-          latestIn != today?.checkInTime &&
-          today?.checkInTime != '--:--') {
+      if (controller.isAfterShiftEnd.value) {
+        activeTimerColor = AppColors.warning;
         statusSubtitle =
-            'Active since $latestIn • First in: ${today?.checkInTime}';
+            'Shift Ended (${today?.shift?.ends ?? "--:--"}) • After shift: ${controller.afterShiftElapsed.value}';
       } else {
-        statusSubtitle = 'Started at ${today?.checkInTime}';
+        activeTimerColor = AppColors.secondary;
+        final latestIn = today?.latestCheckInTime;
+        if (latestIn != null &&
+            latestIn != today?.checkInTime &&
+            today?.checkInTime != '--:--') {
+          statusSubtitle =
+              'Active since $latestIn • First in: ${today?.checkInTime}';
+        } else {
+          statusSubtitle = 'Started at ${today?.checkInTime}';
+        }
       }
     } else if (isCheckedOut || today?.latestCheckOutTime != null) {
       activeTimerColor = AppColors.secondary;
@@ -456,24 +462,26 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                   Padding(
                     padding: EdgeInsets.only(left: 12.w),
                     child: Text(
-                    sec,
-                    style: AppTextStyles.text12.copyWith(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 170.sp,
-                      height: 0.8,
-                      // letterSpacing: -2,
-                      color: (isOnBreak ? AppColors.warning : activeTimerColor)
-                          .withValues(alpha: 0.15),
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                      sec,
+                      style: AppTextStyles.text12.copyWith(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 150.sp,
+                        height: 0.8,
+                        // letterSpacing: -2,
+                        color:
+                            (isOnBreak ? AppColors.warning : activeTimerColor)
+                                .withValues(alpha: 0.15),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ))
+                  )
                 else
                   Center(
                     child: Text(
                       sec,
                       style: AppTextStyles.text12.copyWith(
                         fontWeight: FontWeight.w900,
-                        fontSize: 170.sp,
+                        fontSize: 150.sp,
                         height: 0.8,
                         // letterSpacing: -2,
                         color:
@@ -509,7 +517,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                         Text(
                           hm,
                           style: AppTextStyles.text28.copyWith(
-                            fontSize: 54.sp,
+                            fontSize: 50.sp,
                             fontWeight: FontWeight.w800,
                             height: 0.9,
                             color: activeTimerColor,
@@ -553,8 +561,8 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                           child: Text(
                             statusSubtitle,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.text12.copyWith(
+                            // overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.text10.copyWith(
                               color: activeTimerColor,
                               fontWeight: FontWeight.w600,
                             ),
@@ -797,7 +805,9 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                                 spreadRadius: 1.r,
                               ),
                               BoxShadow(
-                                color: AppColors.primary.withValues(alpha: 0.25),
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.25,
+                                ),
                                 blurRadius: 6.r,
                                 offset: Offset(0, 2.h),
                               ),

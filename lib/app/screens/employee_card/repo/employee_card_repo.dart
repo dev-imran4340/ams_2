@@ -39,7 +39,16 @@ class EmployeeCardRepo {
           await AppPreferences.setCardData(responseMap);
         }
 
-        return EmployeeCardDetails.fromJson(responseMap);
+        final parsed = EmployeeCardDetails.fromJson(responseMap);
+        final cachedCompanyEmail = AppPreferences.companyEmail?.trim();
+        if ((parsed.company.email == null || parsed.company.email!.isEmpty) &&
+            cachedCompanyEmail != null &&
+            cachedCompanyEmail.isNotEmpty) {
+          return parsed.copyWith(
+            company: parsed.company.copyWith(email: cachedCompanyEmail),
+          );
+        }
+        return parsed;
       }
     } on ApiException catch (e) {
       if ((employeeId != null && employeeId.isNotEmpty) ||

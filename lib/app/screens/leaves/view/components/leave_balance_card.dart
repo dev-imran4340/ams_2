@@ -27,17 +27,25 @@ class LeaveBalanceCardStrip extends GetView<LeaveController> {
           itemCount: items.length,
           separatorBuilder: (context, index) => AppSpaces.hSpace12,
           itemBuilder: (context, index) {
-            return _buildBalanceCard(items[index]);
+            return _buildBalanceCard(context, items[index]);
           },
         ),
       );
     });
   }
 
-  Widget _buildBalanceCard(LeaveBalanceModel item) {
+  Widget _buildBalanceCard(BuildContext context, LeaveBalanceModel item) {
     final accent = item.accentColor;
-    final remainingFormatted = item.remainingCount.toString().padLeft(2, '0');
-    final totalFormatted = item.totalQuota.toString().padLeft(2, '0');
+    final unlimited = !item.hasBalanceLimit;
+    final remainingFormatted = unlimited
+        ? item.amountLabel('available', item.available)
+        : item.compactAmount(item.available ?? item.remaining);
+    final totalFormatted = item.compactAmount(
+      item.entitlement > 0 ? item.entitlement : item.total,
+    );
+    final quota = item.entitlement > 0 ? item.entitlement : item.total;
+    final left = item.available ?? (quota - item.taken);
+    final barValue = quota > 0 ? (left / quota).clamp(0.0, 1.0) : 0.0;
 
     IconData icon;
     if (item.leaveType.toLowerCase().contains('casual')) {
@@ -55,6 +63,7 @@ class LeaveBalanceCardStrip extends GetView<LeaveController> {
         padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 14.h),
         accentColor: accent,
         accentWidth: 3.w,
+        onTap: () => controller.openBalanceDetails(context, item),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -74,25 +83,25 @@ class LeaveBalanceCardStrip extends GetView<LeaveController> {
                 child: Icon(icon, size: 16.sp, color: accent),
               ),
 
-              // Utilization percentage badge
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 3.h),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10.r),
-                  border: Border.all(
-                    color: accent.withValues(alpha: 0.2),
-                    width: 0.8.w,
+              if (!unlimited)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 3.h),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10.r),
+                    border: Border.all(
+                      color: accent.withValues(alpha: 0.2),
+                      width: 0.8.w,
+                    ),
+                  ),
+                  child: Text(
+                    '${((1 - item.utilizationRatio) * 100).toInt()}% left',
+                    style: AppTextStyles.text10.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: accent,
+                    ),
                   ),
                 ),
-                child: Text(
-                  '${((1 - item.utilizationRatio) * 100).toInt()}% left',
-                  style: AppTextStyles.text10.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: accent,
-                  ),
-                ),
-              ),
             ],
           ),
 
@@ -111,33 +120,43 @@ class LeaveBalanceCardStrip extends GetView<LeaveController> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    remainingFormatted,
-                    style: AppTextStyles.text18.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textColor,
-                    ),
+              if (unlimited)
+                Text(
+                  remainingFormatted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.text18.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textColor,
                   ),
-                  Text(
-                    ' / $totalFormatted Days',
-                    style: AppTextStyles.text10.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.subTextColor,
+                )
+              else
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      remainingFormatted,
+                      style: AppTextStyles.text18.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textColor,
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                    Text(
+                      ' / $totalFormatted ${item.unitWord == 'min' ? 'min' : 'Days'}',
+                      style: AppTextStyles.text10.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.subTextColor,
+                      ),
+                    ),
+                  ],
+                ),
               AppSpaces.vSpace4,
 
-              // Sleek Linear Indicator showing percentage
               ClipRRect(
                 borderRadius: BorderRadius.circular(3.r),
                 child: LinearProgressIndicator(
-                  value: item.remainingRatio,
+                  value: unlimited ? 1 : barValue,
                   minHeight: 4.h,
                   backgroundColor: AppColors.borderColor.withValues(alpha: 0.6),
                   valueColor: AlwaysStoppedAnimation<Color>(accent),

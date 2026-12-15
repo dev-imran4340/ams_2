@@ -1,1 +1,1 @@
-{"auth_token":"valid_token","is_logged_in":true,"server_paid_modules":["core","payroll"],"server_permissions_map":{"training.view":["own"]}}
+{"auth_token":"token123","is_company_mode":false,"is_logged_in":true}

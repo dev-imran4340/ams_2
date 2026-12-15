@@ -14,6 +14,7 @@ import '../../index/controller/index_controller.dart';
 import '../model/leave_model.dart';
 import '../repo/leave_repo.dart';
 import '../view/components/apply_leave_bottom_sheet.dart';
+import '../view/components/leave_balance_details_sheet.dart';
 
 class LeaveController extends GetxController {
   final LeaveRepo repo;
@@ -281,6 +282,18 @@ class LeaveController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  /// Opens the balance breakdown for one leave type.
+  void openBalanceDetails(BuildContext context, LeaveBalanceModel item) {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.primary.withValues(alpha: 0.6),
+      builder: (ctx) => LeaveBalanceDetailsSheet(item: item),
+    );
   }
 
   /// Opens the Apply Leave modal sheet

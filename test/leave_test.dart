@@ -75,8 +75,17 @@ void main() {
         'holidays': 0.0,
         'unpaid': 0.0,
         'available': 15.0,
+        'bookable': 14.0,
         'total': 22.0,
-        'text': {},
+        'year': {
+          'starts_on': '2026-07-01',
+          'ends_on': '2027-06-30',
+        },
+        'text': {
+          'earned': '20 days',
+          'available': '15 days',
+          'bookable': '14 days',
+        },
       };
 
       final balance = LeaveBalanceModel.fromJson(json);
@@ -85,8 +94,43 @@ void main() {
       expect(balance.totalQuota, 20);
       expect(balance.usedCount, 5);
       expect(balance.remainingCount, 15);
+      expect(balance.bookable, 14);
+      expect(balance.yearStartsOn, '2026-07-01');
+      expect(balance.yearEndsOn, '2027-06-30');
+      expect(balance.amountLabel('earned', balance.earned), '20 days');
+      expect(balance.amountLabel('bookable', balance.bookable), '14 days');
       expect(balance.utilizationRatio, closeTo(0.25, 0.01));
       expect(balance.accentColor, isNotNull);
+    });
+
+    test('Keeps decimal amounts and treats null available as no limit', () {
+      final json = {
+        'type': {
+          'id': '01m6jjte2q253h75y0k7vjrdha',
+          'name': 'Unpaid leave',
+          'has_balance': false,
+        },
+        'earned': 10.5,
+        'taken': 0,
+        'pending': 0,
+        'available': null,
+        'bookable': null,
+        'total': 0,
+        'text': {
+          'earned': '10.5 days',
+          'available': 'No limit',
+          'bookable': 'No limit',
+        },
+      };
+
+      final balance = LeaveBalanceModel.fromJson(json);
+
+      expect(balance.hasBalanceLimit, isFalse);
+      expect(balance.compactAmount(10.5), '10.5');
+      expect(balance.compactAmount(8), '8');
+      expect(balance.amountLabel('earned', balance.earned), '10.5 days');
+      expect(balance.amountLabel('available', balance.available), 'No limit');
+      expect(balance.amountLabel('bookable', balance.bookable), 'No limit');
     });
   });
 

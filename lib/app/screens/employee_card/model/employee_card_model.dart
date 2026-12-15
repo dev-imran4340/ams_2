@@ -7,28 +7,56 @@ class EmployeeCardCompany {
   final String name;
   final String? shortName;
   final String? phone;
+  final String? email;
   final String? address;
 
   const EmployeeCardCompany({
     required this.name,
     this.shortName,
     this.phone,
+    this.email,
     this.address,
   });
 
-  factory EmployeeCardCompany.fromJson(Map<String, dynamic>? json) {
+  EmployeeCardCompany copyWith({
+    String? name,
+    String? shortName,
+    String? phone,
+    String? email,
+    String? address,
+  }) {
+    return EmployeeCardCompany(
+      name: name ?? this.name,
+      shortName: shortName ?? this.shortName,
+      phone: phone ?? this.phone,
+      email: email ?? this.email,
+      address: address ?? this.address,
+    );
+  }
+
+  factory EmployeeCardCompany.fromJson(
+    Map<String, dynamic>? json, {
+    String? fallbackEmail,
+  }) {
     if (json == null) {
-      return const EmployeeCardCompany(
-        name: 'Kumash',
-        shortName: 'Ku',
-        phone: '03155109822',
-        address: 'test ad 1, Islamabad, 44000',
+      return EmployeeCardCompany(
+        name: '',
+        email: fallbackEmail,
       );
     }
+    final parsedEmail = (json['email'] ??
+            json['company_email'] ??
+            json['support_email'] ??
+            json['contact_email'])
+        ?.toString()
+        .trim();
     return EmployeeCardCompany(
-      name: json['name']?.toString() ?? 'Kumash',
+      name: json['name']?.toString() ?? '',
       shortName: json['short_name']?.toString(),
       phone: json['phone']?.toString(),
+      email: (parsedEmail != null && parsedEmail.isNotEmpty)
+          ? parsedEmail
+          : fallbackEmail,
       address: json['address']?.toString(),
     );
   }
@@ -38,6 +66,7 @@ class EmployeeCardCompany {
       'name': name,
       'short_name': shortName,
       'phone': phone,
+      'email': email,
       'address': address,
     };
   }
@@ -194,8 +223,17 @@ class EmployeeCardDetails {
         json['employee_id']?.toString() ??
         'EMP-0002';
 
+    final rootCompanyEmail =
+        (json['company_email'] ?? json['support_email'])?.toString().trim();
+
     return EmployeeCardDetails(
-      company: EmployeeCardCompany.fromJson(companyJson),
+      company: EmployeeCardCompany.fromJson(
+        companyJson,
+        fallbackEmail:
+            (rootCompanyEmail != null && rootCompanyEmail.isNotEmpty)
+                ? rootCompanyEmail
+                : null,
+      ),
       name: json['name']?.toString() ?? 'Maryam Malik',
       designation: json['designation']?.toString() ?? 'Sales Manager',
       department: json['department']?.toString() ?? 'Sales',

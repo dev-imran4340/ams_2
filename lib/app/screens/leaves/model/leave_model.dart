@@ -110,7 +110,10 @@ class LeaveBalanceModel {
   final double holidays;
   final double unpaid;
   final double? available;
+  final double? bookable;
   final double total;
+  final String yearStartsOn;
+  final String yearEndsOn;
   final Map<String, dynamic> textMap;
   final String colorHex;
 
@@ -129,7 +132,10 @@ class LeaveBalanceModel {
     this.holidays = 0.0,
     this.unpaid = 0.0,
     this.available,
+    this.bookable,
     required this.total,
+    this.yearStartsOn = '',
+    this.yearEndsOn = '',
     this.textMap = const {},
     required this.colorHex,
   });
@@ -151,10 +157,31 @@ class LeaveBalanceModel {
   double get remainingRatio =>
       totalQuota > 0 ? (remainingCount / totalQuota).clamp(0.0, 1.0) : 0.0;
 
+  /// False for unlimited types such as unpaid leave (`available` / `bookable` are null).
+  bool get hasBalanceLimit => typeModel?.hasBalance ?? available != null;
+
   /// Step-by-step entitlement calculation explanation from server (one step per line \n)
   String? get workingCalculationText => textMap['working']?.toString();
   bool get hasWorkingCalculation =>
       workingCalculationText != null && workingCalculationText!.trim().isNotEmpty;
+
+  String get unitWord => (typeModel?.unit ?? 'day') == 'hour' ? 'min' : 'days';
+
+  /// Whole numbers stay whole (`8`). Halves stay decimal (`10.5`).
+  String compactAmount(double value) {
+    if (value == value.truncateToDouble()) return value.toInt().toString();
+    var text = value.toStringAsFixed(2);
+    text = text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+    return text;
+  }
+
+  /// Prefers the server `text` label ("10.5 days", "No limit").
+  String amountLabel(String textKey, double? value) {
+    final server = textMap[textKey]?.toString().trim() ?? '';
+    if (server.isNotEmpty) return server;
+    if (value == null) return 'No limit';
+    return '${compactAmount(value)} $unitWord';
+  }
 
   /// Resolved brand accent color strictly from AppColors tokens
   Color get accentColor {
@@ -199,6 +226,10 @@ class LeaveBalanceModel {
             : (json.containsKey('remaining_days')
                 ? (json['remaining_days'] as num?)?.toDouble()
                 : null));
+    final double? bookable = json.containsKey('bookable') && json['bookable'] != null
+        ? (json['bookable'] as num).toDouble()
+        : null;
+    final year = json['year'] is Map ? Map<String, dynamic>.from(json['year'] as Map) : null;
 
     return LeaveBalanceModel(
       typeModel: parsedType,
@@ -215,7 +246,10 @@ class LeaveBalanceModel {
       holidays: (json['holidays'] as num?)?.toDouble() ?? 0.0,
       unpaid: (json['unpaid'] as num?)?.toDouble() ?? 0.0,
       available: avail,
+      bookable: bookable,
       total: (json['total'] as num?)?.toDouble() ?? ent,
+      yearStartsOn: year?['starts_on']?.toString() ?? '',
+      yearEndsOn: year?['ends_on']?.toString() ?? '',
       textMap: json['text'] is Map ? Map<String, dynamic>.from(json['text'] as Map) : {},
       colorHex: (json['color_hex'] as String?) ?? (json['color'] as String?) ?? '0xFF012B43',
     );
@@ -229,7 +263,12 @@ class LeaveBalanceModel {
       'earned': earned,
       'taken': taken,
       'available': available,
+      'bookable': bookable,
       'total': total,
+      'year': {
+        'starts_on': yearStartsOn,
+        'ends_on': yearEndsOn,
+      },
       'text': textMap,
       'color_hex': colorHex,
     };
