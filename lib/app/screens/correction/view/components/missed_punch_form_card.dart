@@ -25,41 +25,51 @@ class MissedPunchFormCard extends GetView<CorrectionController> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ─── 1. PUNCH KIND SELECTOR ───
-            _buildSectionLabel(
-              icon: Icons.touch_app_rounded,
-              title: 'PUNCH TYPE',
-            ),
-            AppSpaces.vSpace8,
-            _buildPunchKindGrid(),
-
-            AppSpaces.vSpace16,
-
-            // ─── 2. DATE & TIME (SIDE-BY-SIDE TILES) ───
-            _buildSectionLabel(
-              icon: Icons.calendar_month_rounded,
-              title: 'DATE & TIME',
-            ),
-            AppSpaces.vSpace8,
-            _buildDateTimeRow(context),
+            // ─── 0. FIXED TODAY DATE HEADER (NON-EDITABLE) ───
+            _buildTodayDateBanner(),
 
             AppSpaces.vSpace14,
 
-            // ─── 3. OVERNIGHT SHIFT TOGGLE ───
-            _buildOvernightToggle(),
+            // ─── 1. PUNCH KIND EXPANDABLE SELECTOR ───
+            _buildSectionLabel(
+              icon: Icons.touch_app_rounded,
+              title: 'WHAT (PUNCH TYPE)',
+            ),
+            AppSpaces.vSpace8,
+            _buildExpandablePunchKindTile(),
 
-            AppSpaces.vSpace16,
+            AppSpaces.vSpace14,
 
-            // ─── 4. REASON & JUSTIFICATION ───
+            // ─── 2. TIME SELECTOR ───
+            _buildSectionLabel(
+              icon: Icons.schedule_rounded,
+              title: 'TIME',
+            ),
+            AppSpaces.vSpace8,
+            _buildTimeTile(context),
+
+            AppSpaces.vSpace14,
+
+            // ─── 3. REASON & JUSTIFICATION ───
             _buildReasonHeader(),
             AppSpaces.vSpace8,
             _buildQuickReasonChips(),
             AppSpaces.vSpace10,
             _buildReasonInput(),
 
+            AppSpaces.vSpace14,
+
+            // ─── 4. NEXT MORNING / OVERNIGHT SWITCH ───
+            _buildOvernightToggle(),
+
+            AppSpaces.vSpace12,
+
+            // ─── 5. MULTI-PUNCH STAGING (+ ADD ANOTHER PUNCH) ───
+            _buildMultiPunchSection(),
+
             AppSpaces.vSpace20,
 
-            // ─── 5. SUBMIT ACTION BUTTON ───
+            // ─── 6. SUBMIT REQUEST BUTTON ───
             Obx(
               () => CustomButton(
                 text: 'Submit Request',
@@ -105,8 +115,82 @@ class MissedPunchFormCard extends GetView<CorrectionController> {
     );
   }
 
-  /// Modern 2x2 Punch Kind Selector with subtle hover/active state
-  Widget _buildPunchKindGrid() {
+  /// Fixed read-only Today date banner (user cannot change date)
+  Widget _buildTodayDateBanner() {
+    return Obx(() {
+      final dt = controller.selectedDate.value ?? DateTime.now();
+      final fullDate = CorrectionController.formatDate(dt);
+
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
+        decoration: BoxDecoration(
+          color: AppColors.primary.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(10.r),
+          border: Border.all(
+            color: AppColors.primary.withValues(alpha: 0.16),
+            width: 0.8.w,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 28.r,
+              height: 28.r,
+              decoration: BoxDecoration(
+                color: AppColors.secondary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(6.r),
+              ),
+              child: Icon(
+                Icons.today_rounded,
+                size: 14.sp,
+                color: AppColors.secondary,
+              ),
+            ),
+            AppSpaces.hSpace8,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Today • $fullDate',
+                    style: AppTextStyles.text12.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textColor,
+                    ),
+                  ),
+                  Text(
+                    'Correction applies to today only',
+                    style: AppTextStyles.text10.copyWith(
+                      color: AppColors.subTextColor,
+                      fontSize: 9.sp,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+              decoration: BoxDecoration(
+                color: AppColors.secondary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(6.r),
+              ),
+              child: Text(
+                'TODAY',
+                style: AppTextStyles.text10.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 9.sp,
+                  color: AppColors.secondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  /// Expandable tile for selecting one of the 4 punch types (auto-collapses on select)
+  Widget _buildExpandablePunchKindTile() {
     final kinds = [
       {'key': 'in', 'label': 'Check-In', 'icon': Icons.login_rounded},
       {'key': 'out', 'label': 'Check-Out', 'icon': Icons.logout_rounded},
@@ -116,221 +200,194 @@ class MissedPunchFormCard extends GetView<CorrectionController> {
 
     return Obx(() {
       final currentKind = controller.selectedKind.value;
+      final isExpanded = controller.isPunchTypeExpanded.value;
+      final selectedItem = kinds.firstWhere(
+        (k) => k['key'] == currentKind,
+        orElse: () => kinds.first,
+      );
 
-      return GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: 2,
-        crossAxisSpacing: 8.w,
-        mainAxisSpacing: 8.h,
-        childAspectRatio: 3.2,
-        children: kinds.map((item) {
-          final key = item['key'] as String;
-          final label = item['label'] as String;
-          final icon = item['icon'] as IconData;
-          final isSelected = currentKind == key;
-
-          return InkWell(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              controller.selectedKind.value = key;
-            },
-            borderRadius: BorderRadius.circular(10.r),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: EdgeInsets.symmetric(horizontal: 10.w),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : AppColors.inputFill,
-                borderRadius: BorderRadius.circular(10.r),
-                border: Border.all(
-                  color: isSelected ? AppColors.primary : AppColors.borderColor,
-                  width: 1.w,
-                ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.15),
-                          blurRadius: 6.r,
-                          offset: Offset(0, 2.h),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: 14.sp,
-                    color: isSelected ? AppColors.white : AppColors.secondary,
-                  ),
-                  AppSpaces.hSpace8,
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.text12.copyWith(
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                        color: isSelected ? AppColors.white : AppColors.textColor,
-                      ),
-                    ),
-                  ),
-                  if (isSelected)
+      return Container(
+        decoration: BoxDecoration(
+          color: AppColors.inputFill,
+          borderRadius: BorderRadius.circular(10.r),
+          border: Border.all(
+            color: isExpanded ? AppColors.secondary : AppColors.borderColor,
+            width: 1.w,
+          ),
+        ),
+        child: Column(
+          children: [
+            InkWell(
+              onTap: controller.togglePunchTypeExpanded,
+              borderRadius: BorderRadius.circular(10.r),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 11.h),
+                child: Row(
+                  children: [
                     Icon(
-                      Icons.check_circle_rounded,
-                      size: 14.sp,
+                      selectedItem['icon'] as IconData,
+                      size: 16.sp,
                       color: AppColors.secondary,
                     ),
-                ],
+                    AppSpaces.hSpace10,
+                    Expanded(
+                      child: Text(
+                        selectedItem['label'] as String,
+                        style: AppTextStyles.text12.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textColor,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      isExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 20.sp,
+                      color: AppColors.subTextColor,
+                    ),
+                  ],
+                ),
               ),
             ),
-          );
-        }).toList(),
+            if (isExpanded) ...[
+              Divider(
+                height: 1.h,
+                thickness: 0.8.h,
+                color: AppColors.borderColor,
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6.w, vertical: 6.h),
+                child: Column(
+                  children: kinds.map((item) {
+                    final key = item['key'] as String;
+                    final label = item['label'] as String;
+                    final icon = item['icon'] as IconData;
+                    final isSelected = currentKind == key;
+
+                    return InkWell(
+                      onTap: () => controller.selectPunchKind(key),
+                      borderRadius: BorderRadius.circular(8.r),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 10.w,
+                          vertical: 9.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColors.primary.withValues(alpha: 0.1)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8.r),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              icon,
+                              size: 15.sp,
+                              color: isSelected
+                                  ? AppColors.primary
+                                  : AppColors.subTextColor,
+                            ),
+                            AppSpaces.hSpace10,
+                            Expanded(
+                              child: Text(
+                                label,
+                                style: AppTextStyles.text12.copyWith(
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  color: isSelected
+                                      ? AppColors.primary
+                                      : AppColors.textColor,
+                                ),
+                              ),
+                            ),
+                            if (isSelected)
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 15.sp,
+                                color: AppColors.secondary,
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+            ],
+          ],
+        ),
       );
     });
   }
 
-  /// Compact, side-by-side Date & Time picker tiles
-  Widget _buildDateTimeRow(BuildContext context) {
-    return Row(
-      children: [
-        // ── Left: Date Tile ──
-        Expanded(
-          child: Obx(() {
-            final dt = controller.selectedDate.value ?? DateTime.now();
-            final relative = CorrectionController.formatRelativeDate(dt);
-            final fullDate = CorrectionController.formatDate(dt);
+  /// Full-width Time picker tile
+  Widget _buildTimeTile(BuildContext context) {
+    return Obx(() {
+      final t = controller.selectedTime.value;
+      final time12 = CorrectionController.formatTime12h(t);
+      final time24 = CorrectionController.formatTime24h(t);
 
-            return InkWell(
-              onTap: () => controller.pickDate(context),
-              borderRadius: BorderRadius.circular(10.r),
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
+      return InkWell(
+        onTap: () => controller.pickTime(context),
+        borderRadius: BorderRadius.circular(10.r),
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+          decoration: BoxDecoration(
+            color: AppColors.inputFill,
+            borderRadius: BorderRadius.circular(10.r),
+            border: Border.all(
+              color: AppColors.borderColor,
+              width: 1.w,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 30.r,
+                height: 30.r,
                 decoration: BoxDecoration(
-                  color: AppColors.inputFill,
-                  borderRadius: BorderRadius.circular(10.r),
-                  border: Border.all(
-                    color: AppColors.borderColor,
-                    width: 1.w,
-                  ),
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8.r),
                 ),
-                child: Row(
+                child: Icon(
+                  Icons.schedule_rounded,
+                  size: 15.sp,
+                  color: AppColors.primary,
+                ),
+              ),
+              AppSpaces.hSpace10,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 28.r,
-                      height: 28.r,
-                      decoration: BoxDecoration(
-                        color: AppColors.secondary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(6.r),
-                      ),
-                      child: Icon(
-                        Icons.calendar_today_rounded,
-                        size: 13.sp,
-                        color: AppColors.secondary,
+                    Text(
+                      time12,
+                      style: AppTextStyles.text12.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textColor,
                       ),
                     ),
-                    AppSpaces.hSpace8,
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            relative,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.text12.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textColor,
-                            ),
-                          ),
-                          Text(
-                            fullDate,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.text10.copyWith(
-                              color: AppColors.subTextColor,
-                            ),
-                          ),
-                        ],
+                    Text(
+                      '24h: $time24',
+                      style: AppTextStyles.text10.copyWith(
+                        color: AppColors.subTextColor,
                       ),
                     ),
                   ],
                 ),
               ),
-            );
-          }),
-        ),
-
-        AppSpaces.hSpace8,
-
-        // ── Right: Time Tile ──
-        Expanded(
-          child: Obx(() {
-            final t = controller.selectedTime.value;
-            final time12 = CorrectionController.formatTime12h(t);
-            final time24 = CorrectionController.formatTime24h(t);
-
-            return InkWell(
-              onTap: () => controller.pickTime(context),
-              borderRadius: BorderRadius.circular(10.r),
-              child: Container(
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
-                decoration: BoxDecoration(
-                  color: AppColors.inputFill,
-                  borderRadius: BorderRadius.circular(10.r),
-                  border: Border.all(
-                    color: AppColors.borderColor,
-                    width: 1.w,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 28.r,
-                      height: 28.r,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(6.r),
-                      ),
-                      child: Icon(
-                        Icons.schedule_rounded,
-                        size: 13.sp,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    AppSpaces.hSpace8,
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            time12,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.text12.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textColor,
-                            ),
-                          ),
-                          Text(
-                            '24h: $time24',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.text10.copyWith(
-                              color: AppColors.subTextColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              Icon(
+                Icons.edit_outlined,
+                size: 15.sp,
+                color: AppColors.subTextColor,
               ),
-            );
-          }),
+            ],
+          ),
         ),
-      ],
-    );
+      );
+    });
   }
 
   /// Clean, compact Overnight toggle row
@@ -399,6 +456,126 @@ class MissedPunchFormCard extends GetView<CorrectionController> {
             ],
           ),
         ),
+      );
+    });
+  }
+
+  /// Allows staging multiple punches (up to 10) for the selected date per doc/api.md
+  Widget _buildMultiPunchSection() {
+    return Obx(() {
+      final staged = controller.punchesToAdd;
+      final canAddMore =
+          staged.length < CorrectionController.maxPunchesPerRequest;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                staged.isEmpty
+                    ? 'Need multiple punches for this day?'
+                    : 'Punches to Add (${staged.length}/${CorrectionController.maxPunchesPerRequest})',
+                style: AppTextStyles.text10.copyWith(
+                  color: AppColors.subTextColor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              InkWell(
+                onTap: canAddMore ? controller.addCurrentPunchToList : null,
+                borderRadius: BorderRadius.circular(8.r),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 5.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: canAddMore
+                        ? AppColors.secondary.withValues(alpha: 0.12)
+                        : AppColors.borderColor.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(8.r),
+                    border: Border.all(
+                      color: canAddMore
+                          ? AppColors.secondary.withValues(alpha: 0.5)
+                          : AppColors.borderColor,
+                      width: 0.8.w,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.add_circle_outline_rounded,
+                        size: 13.sp,
+                        color: canAddMore
+                            ? AppColors.secondary
+                            : AppColors.subTextColor,
+                      ),
+                      AppSpaces.hSpace4,
+                      Text(
+                        'Add Punch',
+                        style: AppTextStyles.text10.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: canAddMore
+                              ? AppColors.secondary
+                              : AppColors.subTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (staged.isNotEmpty) ...[
+            AppSpaces.vSpace8,
+            Wrap(
+              spacing: 6.w,
+              runSpacing: 6.h,
+              children: List.generate(staged.length, (index) {
+                final item = staged[index];
+                final label =
+                    CorrectionController.formatPunchKindLabel(item.kind);
+                return Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 8.w,
+                    vertical: 5.h,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8.r),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.25),
+                      width: 0.8.w,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$label • ${item.time}${item.nextDay ? ' (+1d)' : ''}',
+                        style: AppTextStyles.text10.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textColor,
+                        ),
+                      ),
+                      AppSpaces.hSpace6,
+                      InkWell(
+                        onTap: () => controller.removePunchAt(index),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 13.sp,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ),
+          ],
+        ],
       );
     });
   }

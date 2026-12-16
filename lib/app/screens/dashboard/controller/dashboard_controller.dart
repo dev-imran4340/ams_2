@@ -435,12 +435,19 @@ class DashboardController extends GetxController {
 
     final now = DateTime.now();
     final shiftEnd = _resolveShiftEndDateTime(today, now);
-    if (today.isCheckedIn && shiftEnd != null && now.isAfter(shiftEnd)) {
-      isAfterShiftEnd.value = true;
-      afterShiftElapsed.value =
-          '+${_formatCompactDuration(now.difference(shiftEnd).inSeconds)}';
+    final bool afterShift =
+        today.isCheckedIn && shiftEnd != null && now.isAfter(shiftEnd);
+    isAfterShiftEnd.value = afterShift;
+
+    int overtimeSeconds = 0;
+    if (afterShift && today.isOvertimeAllowed) {
+      final otStart = (today.firstInDateTime != null &&
+              today.firstInDateTime!.isAfter(shiftEnd))
+          ? today.firstInDateTime!
+          : shiftEnd;
+      overtimeSeconds = math.max(0, now.difference(otStart).inSeconds);
+      afterShiftElapsed.value = '+${_formatCompactDuration(overtimeSeconds)}';
     } else {
-      isAfterShiftEnd.value = false;
       afterShiftElapsed.value = '';
     }
 
@@ -537,10 +544,27 @@ class DashboardController extends GetxController {
     }
 
     // Case 3: Employee is actively CHECKED IN & WORKING
-    // Work timer is LIVE TICKING in foreground display!
-    elapsedShiftTimer.value = '${wHours}h ${wMinutes}m ${wSec}s';
-    elapsedHoursMinutes.value = '$wHours:$wMinutes';
-    elapsedSeconds.value = wSec;
+    // If after shift end: run live overtime timer when approved, otherwise freeze at shift end.
+    if (afterShift) {
+      if (today.isOvertimeAllowed) {
+        final String otHours =
+            (overtimeSeconds ~/ 3600).toString().padLeft(2, '0');
+        final String otMinutes =
+            ((overtimeSeconds % 3600) ~/ 60).toString().padLeft(2, '0');
+        final String otSec = (overtimeSeconds % 60).toString().padLeft(2, '0');
+        elapsedShiftTimer.value = '${otHours}h ${otMinutes}m ${otSec}s';
+        elapsedHoursMinutes.value = '$otHours:$otMinutes';
+        elapsedSeconds.value = otSec;
+      } else {
+        elapsedShiftTimer.value = '${int.parse(wHours)}h ${wMinutes}m (Shift Ended)';
+        elapsedHoursMinutes.value = '$wHours:$wMinutes';
+        elapsedSeconds.value = wSec;
+      }
+    } else {
+      elapsedShiftTimer.value = '${wHours}h ${wMinutes}m ${wSec}s';
+      elapsedHoursMinutes.value = '$wHours:$wMinutes';
+      elapsedSeconds.value = wSec;
+    }
 
     // Reactively sync workingHours so card metrics show live elapsed progression
     final currentHours = '${int.parse(wHours)}h ${wMinutes}m';

@@ -22,12 +22,16 @@ class CorrectionController extends GetxController {
   final RxnString lastSubmittedRequestId = RxnString();
 
   // Attendance Correction Form Observables (matching POST /me/attendance/corrections)
+  static const int maxPunchesPerRequest = 10;
   final Rxn<DateTime> selectedDate = Rxn<DateTime>();
   final RxString selectedKind =
       'in'.obs; // 'in', 'out', 'break_start', 'break_end'
+  final RxBool isPunchTypeExpanded = false.obs;
   final Rx<TimeOfDay> selectedTime =
       const TimeOfDay(hour: 9, minute: 0).obs;
   final RxBool isNextDay = false.obs;
+  final RxList<AttendanceCorrectionPunchAddModel> punchesToAdd =
+      <AttendanceCorrectionPunchAddModel>[].obs;
   final RxInt reasonCharCount = 0.obs;
 
   // Form Controllers
@@ -103,9 +107,8 @@ class CorrectionController extends GetxController {
       reasonCharCount.value = remarksController.text.length;
     });
 
-    // Default incident date to yesterday (cannot be in future per doc/api.md)
-    final now = DateTime.now();
-    selectedDate.value = now.subtract(const Duration(days: 1));
+    // Default incident date to Today (fixed to Today, non-editable)
+    selectedDate.value = DateTime.now();
 
     // Zero unnecessary pre-fetch API calls for instant loading
   }
@@ -197,14 +200,84 @@ class CorrectionController extends GetxController {
     }
   }
 
+  /// Adds the current punch configuration to the staged list (max 10 per doc/api.md)
+  void addCurrentPunchToList() {
+    HapticFeedback.selectionClick();
+    if (punchesToAdd.length >= maxPunchesPerRequest) {
+      CustomSnackbar.showInfo(
+        message: 'Maximum $maxPunchesPerRequest punches allowed per request.',
+      );
+      return;
+    }
+
+    final time24 = formatTime24h(selectedTime.value);
+    final candidate = AttendanceCorrectionPunchAddModel(
+      time: time24,
+      kind: selectedKind.value,
+      nextDay: isNextDay.value,
+    );
+
+    final isDuplicate = punchesToAdd.any(
+      (p) =>
+          p.time == candidate.time &&
+          p.kind == candidate.kind &&
+          p.nextDay == candidate.nextDay,
+    );
+    if (isDuplicate) {
+      CustomSnackbar.showInfo(
+        message: 'This punch is already in the list.',
+      );
+      return;
+    }
+
+    punchesToAdd.add(candidate);
+  }
+
+  /// Removes a staged punch at [index]
+  void removePunchAt(int index) {
+    if (index < 0 || index >= punchesToAdd.length) return;
+    HapticFeedback.selectionClick();
+    punchesToAdd.removeAt(index);
+  }
+
+  /// Human-readable label for a punch kind
+  static String formatPunchKindLabel(String kind) {
+    switch (kind) {
+      case 'in':
+        return 'Check-In';
+      case 'out':
+        return 'Check-Out';
+      case 'break_start':
+        return 'Break In';
+      case 'break_end':
+        return 'Break Out';
+      default:
+        return kind;
+    }
+  }
+
+  /// Selects punch kind and auto-collapses the expandable selector
+  void selectPunchKind(String kind) {
+    HapticFeedback.selectionClick();
+    selectedKind.value = kind;
+    isPunchTypeExpanded.value = false;
+  }
+
+  /// Toggles the expandable punch kind selector
+  void togglePunchTypeExpanded() {
+    HapticFeedback.selectionClick();
+    isPunchTypeExpanded.value = !isPunchTypeExpanded.value;
+  }
+
   /// Resets the form so user can submit another correction
   void resetForm() {
     HapticFeedback.selectionClick();
     lastSubmittedRequestId.value = null;
     remarksController.clear();
-    final now = DateTime.now();
-    selectedDate.value = now.subtract(const Duration(days: 1));
+    punchesToAdd.clear();
+    selectedDate.value = DateTime.now();
     selectedKind.value = 'in';
+    isPunchTypeExpanded.value = false;
     selectedTime.value = const TimeOfDay(hour: 9, minute: 0);
     isNextDay.value = false;
   }
@@ -215,6 +288,15 @@ class CorrectionController extends GetxController {
 
     // Validate with FormState
     if (formKey.currentState != null && !formKey.currentState!.validate()) {
+      final fieldCtx = remarksFocusNode.context;
+      if (fieldCtx != null) {
+        Scrollable.ensureVisible(
+          fieldCtx,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+      remarksFocusNode.requestFocus();
       return;
     }
 
@@ -236,15 +318,20 @@ class CorrectionController extends GetxController {
       final dateIso = formatDateIso(dt);
       final time24 = formatTime24h(selectedTime.value);
 
+      final List<AttendanceCorrectionPunchAddModel> addList =
+          punchesToAdd.isNotEmpty
+              ? punchesToAdd.toList()
+              : [
+                  AttendanceCorrectionPunchAddModel(
+                    time: time24,
+                    kind: selectedKind.value,
+                    nextDay: isNextDay.value,
+                  ),
+                ];
+
       final requestModel = AttendanceCorrectionSubmitModel(
         date: dateIso,
-        add: [
-          AttendanceCorrectionPunchAddModel(
-            time: time24,
-            kind: selectedKind.value,
-            nextDay: isNextDay.value,
-          ),
-        ],
+        add: addList,
         reason: reason,
       );
 
@@ -257,16 +344,11 @@ class CorrectionController extends GetxController {
         lastSubmittedRequestId.value = reqId;
 
         remarksController.clear();
+        punchesToAdd.clear();
         CustomSnackbar.showSuccess(
           title: 'Correction Submitted',
           message:
               'Attendance correction request (#${reqId.length > 8 ? reqId.substring(reqId.length - 8) : reqId}) sent to approvals inbox!',
-        );
-      } else {
-        CustomSnackbar.showError(
-          title: 'Submission Conflict',
-          message:
-              'Could not submit request. A correction for this day may already be waiting approval or payroll is closed.',
         );
       }
     } finally {

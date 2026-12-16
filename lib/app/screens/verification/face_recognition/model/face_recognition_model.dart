@@ -81,6 +81,7 @@ class FaceCheckResult {
   final double scaleRatio;
   final bool isInsideOval;
   final bool isMaskOrCovered;
+  final bool isLiveFace;
   final String statusMessage;
 
   const FaceCheckResult({
@@ -99,6 +100,7 @@ class FaceCheckResult {
     this.scaleRatio = 0.0,
     this.isInsideOval = false,
     this.isMaskOrCovered = false,
+    this.isLiveFace = false,
     required this.statusMessage,
   });
 
@@ -109,7 +111,8 @@ class FaceCheckResult {
       isCentered &&
       isScaleValid &&
       isInsideOval &&
-      !isMaskOrCovered;
+      !isMaskOrCovered &&
+      isLiveFace;
 
   factory FaceCheckResult.initial() {
     return const FaceCheckResult(

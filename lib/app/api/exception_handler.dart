@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import '../core/widgets/custom_error_dialog.dart';
 import '../core/widgets/custom_snackbar.dart';
 import '../routes/app_routes.dart';
 import 'app_preferences.dart';
@@ -190,10 +191,25 @@ class ExceptionHandler {
 
     if (showToast && apiException.message.isNotEmpty) {
       try {
-        CustomSnackbar.showError(
-          title: _getErrorTitle(apiException.statusCode, apiException.errorCode),
-          message: apiException.message,
-        );
+        final title = _getErrorTitle(apiException.statusCode, apiException.errorCode);
+        final isBackendClientMessage = apiException.statusCode != null &&
+            apiException.statusCode! >= 400 &&
+            apiException.statusCode! < 500 &&
+            !apiException.isUnauthenticated &&
+            !apiException.isNetworkError &&
+            apiException.errorCode != 'HTML_RESPONSE_BLOCKED';
+
+        if (isBackendClientMessage) {
+          CustomErrorDialog.show(
+            title: title,
+            message: apiException.message,
+          );
+        } else {
+          CustomSnackbar.showError(
+            title: title,
+            message: apiException.message,
+          );
+        }
       } catch (_) {}
     }
 

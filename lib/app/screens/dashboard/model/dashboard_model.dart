@@ -236,6 +236,8 @@ class TodayAttendanceModel {
   final String workingHours;
   final String shiftRemaining;
   final String overtime;
+  final int overtimeMinutes;
+  final String? overtimeStatus;
   final bool isCheckedIn;
   final bool isOnBreak;
   final String status;
@@ -278,6 +280,8 @@ class TodayAttendanceModel {
     required this.workingHours,
     required this.shiftRemaining,
     required this.overtime,
+    this.overtimeMinutes = 0,
+    this.overtimeStatus,
     required this.isCheckedIn,
     this.isOnBreak = false,
     this.usesBreaks = true,
@@ -319,6 +323,8 @@ class TodayAttendanceModel {
       allowed.contains('out') || (isCheckedIn && allowed.contains('in'));
   bool get canStartBreak => usesBreaks && allowed.contains('break_start');
   bool get canEndBreak => usesBreaks && allowed.contains('break_end');
+  bool get isOvertimeAllowed =>
+      overtimeStatus?.trim().toLowerCase() == 'approved';
   bool get isPositionRequired => requires?.isPositionRequired ?? false;
   bool get isPhotoRequired => requires?.isPhotoRequired ?? false;
   bool get isFaceRequired => requires?.isFaceMatchRequired ?? false;
@@ -358,6 +364,39 @@ class TodayAttendanceModel {
     final m = int.tryParse(parts[1].trim());
     if (h == null || m == null) return null;
     return h * 60 + m;
+  }
+
+  /// Formats a 24-hour `HH:mm` (or `HH:mm:ss`) clock time string into 12-hour `hh:mm AM/PM`.
+  static String formatTime12h(String? raw) {
+    if (raw == null) return '--:--';
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed == '--:--') return '--:--';
+    final upper = trimmed.toUpperCase();
+    if (upper.contains('AM') || upper.contains('PM')) return trimmed;
+
+    final parts = trimmed.split(':');
+    if (parts.length < 2) return trimmed;
+    final h = int.tryParse(parts[0].trim());
+    final m = int.tryParse(parts[1].trim());
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return trimmed;
+    }
+    final period = h >= 12 ? 'PM' : 'AM';
+    final hour12 = h > 12 ? h - 12 : (h == 0 ? 12 : h);
+    return '${hour12.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')} $period';
+  }
+
+  String get shiftTimingFormatted {
+    if (shift != null) {
+      return '${formatTime12h(shift!.starts)} - ${formatTime12h(shift!.ends)}';
+    }
+    if (shiftTiming.contains(' - ')) {
+      final parts = shiftTiming.split(' - ');
+      if (parts.length == 2) {
+        return '${formatTime12h(parts[0])} - ${formatTime12h(parts[1])}';
+      }
+    }
+    return shiftTiming;
   }
 
   String get plannedHoursFormatted {
@@ -425,6 +464,8 @@ class TodayAttendanceModel {
     String? workingHours,
     String? shiftRemaining,
     String? overtime,
+    int? overtimeMinutes,
+    String? overtimeStatus,
     bool? isCheckedIn,
     bool? isOnBreak,
     bool? usesBreaks,
@@ -463,6 +504,8 @@ class TodayAttendanceModel {
       workingHours: workingHours ?? this.workingHours,
       shiftRemaining: shiftRemaining ?? this.shiftRemaining,
       overtime: overtime ?? this.overtime,
+      overtimeMinutes: overtimeMinutes ?? this.overtimeMinutes,
+      overtimeStatus: overtimeStatus ?? this.overtimeStatus,
       isCheckedIn: isCheckedIn ?? this.isCheckedIn,
       isOnBreak: isOnBreak ?? this.isOnBreak,
       usesBreaks: usesBreaks ?? this.usesBreaks,
@@ -702,6 +745,8 @@ class TodayAttendanceModel {
       workingHours: initialWorkingHours,
       shiftRemaining: remainingStr,
       overtime: overtime,
+      overtimeMinutes: (day?['overtime_minutes'] as num?)?.toInt() ?? 0,
+      overtimeStatus: day?['overtime_status']?.toString(),
       isCheckedIn: isCheckedIn,
       isOnBreak: isOnBreak,
       usesBreaks: state['uses_breaks'] as bool? ?? true,
@@ -749,6 +794,8 @@ class TodayAttendanceModel {
       'working_hours': workingHours,
       'shift_remaining': shiftRemaining,
       'overtime': overtime,
+      'overtime_minutes': overtimeMinutes,
+      'overtime_status': overtimeStatus,
       'is_checked_in': isCheckedIn,
       'is_on_break': isOnBreak,
       'status': status,

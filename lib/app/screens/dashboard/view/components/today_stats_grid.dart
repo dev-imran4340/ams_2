@@ -6,6 +6,7 @@ import '../../../../core/utils/app_colors.dart';
 import '../../../../core/utils/app_spaces.dart';
 import '../../../../core/utils/app_text_styles.dart';
 import '../../controller/dashboard_controller.dart';
+import '../../model/dashboard_model.dart';
 
 class TodayStatsGrid extends GetView<DashboardController> {
   const TodayStatsGrid({super.key});
@@ -18,6 +19,10 @@ class TodayStatsGrid extends GetView<DashboardController> {
       final checkOut = today?.checkOutTime ?? '--:--';
       final latestOut = today?.latestCheckOutTime;
       final latestIn = today?.latestCheckInTime;
+      final checkInDisplay = TodayAttendanceModel.formatTime12h(checkIn);
+      final latestInDisplay = TodayAttendanceModel.formatTime12h(latestIn);
+      final checkOutDisplay = TodayAttendanceModel.formatTime12h(checkOut);
+      final latestOutDisplay = TodayAttendanceModel.formatTime12h(latestOut);
       final totalHours = today?.workingHours ?? '0h 00m';
       final overtime = today?.overtime ?? '0:00';
       final isCheckedIn = today?.isCheckedIn ?? false;
@@ -34,8 +39,8 @@ class TodayStatsGrid extends GetView<DashboardController> {
       final String checkInSubtitle = checkIn == '--:--'
           ? 'Not Checked In'
           : (hasMultipleIns
-              ? 'First: $checkIn • Active: $latestIn'
-              : 'Started: $checkIn');
+              ? 'First: $checkInDisplay • Active: $latestInDisplay'
+              : 'Started: $checkInDisplay');
       final String checkInTag = checkIn == '--:--'
           ? 'Pending'
           : (isCheckedIn ? 'Active' : 'Logged');
@@ -43,12 +48,12 @@ class TodayStatsGrid extends GetView<DashboardController> {
       // Check-Out card values
       final bool hasPriorOut = (!isCheckedOut && latestOut != null && latestOut != '--:--');
       final String checkOutDisplayVal = isCheckedOut
-          ? checkOut
-          : (hasPriorOut ? latestOut : '--:--');
+          ? checkOutDisplay
+          : (hasPriorOut ? latestOutDisplay : '--:--');
       final String checkOutSubtitle = isCheckedOut
-          ? 'Ended: $checkOut'
+          ? 'Ended: $checkOutDisplay'
           : (hasPriorOut
-              ? (isCheckedIn ? 'Last Out: $latestOut (Active)' : 'Last Out: $latestOut')
+              ? (isCheckedIn ? 'Last Out: $latestOutDisplay (Active)' : 'Last Out: $latestOutDisplay')
               : (isCheckedIn ? 'In Progress' : 'Pending'));
       final String checkOutTag = isCheckedOut
           ? 'Completed'
@@ -74,7 +79,7 @@ class TodayStatsGrid extends GetView<DashboardController> {
               Expanded(
                 child: _buildStatCard(
                   title: 'Check-In',
-                  value: checkIn,
+                  value: checkInDisplay,
                   subtitle: checkInSubtitle,
                   tag: checkInTag,
                   tagColor: checkIn == '--:--'
@@ -125,11 +130,19 @@ class TodayStatsGrid extends GetView<DashboardController> {
                 child: _buildStatCard(
                   title: 'Overtime',
                   value: overtime,
-                  subtitle: 'Approved & Pending',
-                  tag: isOvertimeActive ? 'Logged' : 'None',
-                  tagColor: isOvertimeActive ? AppColors.warning : AppColors.subTextColor,
+                  subtitle: today?.isOvertimeAllowed == true
+                      ? (isOvertimeActive ? 'Overtime Approved' : 'Overtime Allowed')
+                      : 'Overtime not allowed',
+                  tag: today?.isOvertimeAllowed == true
+                      ? (isOvertimeActive ? 'Approved' : 'Allowed')
+                      : 'Not Allowed',
+                  tagColor: today?.isOvertimeAllowed == true
+                      ? (isOvertimeActive ? AppColors.primary : AppColors.secondary)
+                      : AppColors.subTextColor,
                   icon: Icons.more_time_rounded,
-                  accentColor: AppColors.warning,
+                  accentColor: today?.isOvertimeAllowed == true
+                      ? AppColors.primary
+                      : AppColors.subTextColor,
                 ),
               ),
             ],

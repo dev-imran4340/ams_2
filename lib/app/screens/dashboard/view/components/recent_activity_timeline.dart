@@ -6,6 +6,7 @@ import '../../../../core/utils/app_colors.dart';
 import '../../../../core/utils/app_spaces.dart';
 import '../../../../core/utils/app_text_styles.dart';
 import '../../controller/dashboard_controller.dart';
+import '../../model/dashboard_model.dart';
 
 class RecentActivityTimeline extends GetView<DashboardController> {
   const RecentActivityTimeline({super.key});
@@ -119,7 +120,7 @@ class RecentActivityTimeline extends GetView<DashboardController> {
         events.add(
           _ActivityTimelineEvent(
             timestamp: timestamp,
-            time: time,
+            time: TodayAttendanceModel.formatTime12h(time),
             title: title,
             subtitle: subtitle,
             tag: tag,

@@ -209,7 +209,7 @@ class LiveShiftClockCard extends GetView<DashboardController> {
                       ),
                       AppSpaces.vSpace2,
                       Text(
-                        '${today?.shiftTiming ?? "--:--"} (${today?.plannedHoursFormatted ?? "--"})',
+                        '${today?.shiftTimingFormatted ?? "--:--"} (${today?.plannedHoursFormatted ?? "--"})',
                         style: AppTextStyles.text12.copyWith(
                           fontWeight: FontWeight.bold,
                           color: AppColors.textColor,
@@ -356,37 +356,56 @@ class LiveShiftClockCard extends GetView<DashboardController> {
       statusSubtitle =
           'On Break • Shift Paused at ${controller.pausedWorkDuration.value}';
     } else if (isCheckedIn) {
+      final shiftEndFormatted =
+          TodayAttendanceModel.formatTime12h(today?.shift?.ends);
       if (controller.isAfterShiftEnd.value) {
-        activeTimerColor = AppColors.warning;
-        statusSubtitle =
-            'Shift Ended (${today?.shift?.ends ?? "--:--"}) • After shift: ${controller.afterShiftElapsed.value}';
+        if (today?.isOvertimeAllowed == true) {
+          activeTimerColor = AppColors.primary;
+          statusSubtitle =
+              'Overtime Running • Shift Ended ($shiftEndFormatted)';
+        } else {
+          activeTimerColor = AppColors.subTextColor;
+          statusSubtitle =
+              'Overtime not allowed • Shift Ended ($shiftEndFormatted)';
+        }
       } else {
         activeTimerColor = AppColors.secondary;
-        final latestIn = today?.latestCheckInTime;
-        if (latestIn != null &&
-            latestIn != today?.checkInTime &&
+        final firstInFormatted =
+            TodayAttendanceModel.formatTime12h(today?.checkInTime);
+        final latestInRaw = today?.latestCheckInTime;
+        if (latestInRaw != null &&
+            latestInRaw != today?.checkInTime &&
             today?.checkInTime != '--:--') {
+          final latestInFormatted =
+              TodayAttendanceModel.formatTime12h(latestInRaw);
           statusSubtitle =
-              'Active since $latestIn • First in: ${today?.checkInTime}';
+              'Active since $latestInFormatted • First in: $firstInFormatted';
         } else {
-          statusSubtitle = 'Started at ${today?.checkInTime}';
+          statusSubtitle = 'Started at $firstInFormatted';
         }
       }
     } else if (isCheckedOut || today?.latestCheckOutTime != null) {
       activeTimerColor = AppColors.secondary;
-      final outTime = (isCheckedOut && today?.checkOutTime != '--:--')
+      final outTimeRaw = (isCheckedOut && today?.checkOutTime != '--:--')
           ? today?.checkOutTime
           : today?.latestCheckOutTime;
-      final otStr = (today?.overtime != null && today?.overtime != '0:00')
+      final outTimeFormatted = TodayAttendanceModel.formatTime12h(outTimeRaw);
+      final otStr = (today?.isOvertimeAllowed == true &&
+              today?.overtime != null &&
+              today?.overtime != '0:00')
           ? ' • Overtime: ${today?.overtime}'
           : '';
-      statusSubtitle = 'Ended at $outTime$otStr';
+      statusSubtitle = 'Ended at $outTimeFormatted$otStr';
     } else {
       activeTimerColor = AppColors.subTextColor;
       statusSubtitle = 'Target: ${today?.plannedHoursFormatted ?? "--"}';
     }
 
     final bool showBreaks = today != null && today.usesBreaks;
+    final bool isOvertimeRunning = isCheckedIn &&
+        !isOnBreak &&
+        controller.isAfterShiftEnd.value &&
+        (today?.isOvertimeAllowed == true);
 
     return Container(
       width: double.infinity,
@@ -395,12 +414,16 @@ class LiveShiftClockCard extends GetView<DashboardController> {
       decoration: BoxDecoration(
         color: isOnBreak
             ? AppColors.warning.withValues(alpha: 0.08)
-            : AppColors.inputFill.withValues(alpha: 0.65),
+            : (isOvertimeRunning
+                ? AppColors.primary.withValues(alpha: 0.08)
+                : AppColors.inputFill.withValues(alpha: 0.65)),
         borderRadius: BorderRadius.circular(14.r),
         border: Border.all(
           color: isOnBreak
               ? AppColors.warning.withValues(alpha: 0.35)
-              : AppColors.borderColor.withValues(alpha: 0.8),
+              : (isOvertimeRunning
+                  ? AppColors.primary.withValues(alpha: 0.35)
+                  : AppColors.borderColor.withValues(alpha: 0.8)),
           width: 1.w,
         ),
       ),

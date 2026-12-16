@@ -22,6 +22,9 @@ class CorrectionRepo {
         return Map<String, dynamic>.from(response);
       }
       return null;
+    } on ApiException {
+      // Already logged and surfaced by ApiClient.request
+      return null;
     } catch (e, stackTrace) {
       ExceptionHandler.handle(
         ApiException(message: 'Failed to submit attendance correction: $e'),

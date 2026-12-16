@@ -17,6 +17,7 @@ import '../../../../core/widgets/custom_snackbar.dart';
 import '../../../dashboard/model/dashboard_model.dart';
 import '../model/face_recognition_model.dart';
 import '../repo/camera_image_ml_input.dart';
+import '../repo/face_liveness_checker.dart';
 import '../repo/face_recognition_repo.dart';
 import '../view/components/verification_success_sheet.dart';
 
@@ -98,7 +99,10 @@ class FaceRecognitionController extends GetxController
   int _failedAttempts = 0;
   bool _isMismatchCooldown = false;
   int _consecutivePassFrames = 0;
+  int _noFaceFrames = 0;
   bool _registrationCooldown = false;
+  final FaceLivenessChecker _livenessChecker =
+      FaceLivenessChecker(profile: FaceLivenessProfile.verification);
 
   @override
   void onInit() {
@@ -316,6 +320,8 @@ class FaceRecognitionController extends GetxController
     _registrationCooldown = false;
     actionMode.value = mode;
     _consecutivePassFrames = 0;
+    _noFaceFrames = 0;
+    _livenessChecker.reset();
     matchProgress.value = 0.0;
     isAllChecksPassed.value = false;
     isMatchSuccess.value = false;
@@ -582,6 +588,10 @@ class FaceRecognitionController extends GetxController
   }) {
     // Check 1: Exactly one face
     if (faces.isEmpty) {
+      _noFaceFrames++;
+      if (_noFaceFrames >= 5) {
+        _livenessChecker.reset();
+      }
       checkResult.value = FaceCheckResult.noFace();
       isAllChecksPassed.value = false;
       _consecutivePassFrames = 0;
@@ -590,6 +600,8 @@ class FaceRecognitionController extends GetxController
     }
 
     if (faces.length > 1) {
+      _noFaceFrames = 0;
+      _livenessChecker.reset();
       checkResult.value = FaceCheckResult.multipleFaces(faces.length);
       isAllChecksPassed.value = false;
       _consecutivePassFrames = 0;
@@ -597,6 +609,7 @@ class FaceRecognitionController extends GetxController
       return;
     }
 
+    _noFaceFrames = 0;
     final face = faces.first;
     final box = face.boundingBox;
 
@@ -677,16 +690,18 @@ class FaceRecognitionController extends GetxController
           '>>> [AI FACE CHECKS] 1Face: true | EyesOpen: $eyesOpen (L: ${leftEyeProb.toStringAsFixed(2)}, R: ${rightEyeProb.toStringAsFixed(2)}) | MaskCovered: $isMaskOrCovered | HeadStraight: $headStraight (yaw: ${yaw.toStringAsFixed(1)}, roll: ${roll.toStringAsFixed(1)}) | Centered: $isCentered (offX: ${offsetX.toStringAsFixed(2)}, offY: ${offsetY.toStringAsFixed(2)}) | Scale: $isScaleValid (${scaleRatio.toStringAsFixed(2)}) | InsideOval: $isInsideOval');
     }
 
+    // Check 8: Active Liveness & Anti-Spoof (requires real blink; rejects static photos/screens)
+    bool isLiveFace = _livenessChecker.isReady;
+    FaceLivenessResult? livenessResult;
+    if (!isMaskOrCovered && isScaleValid && headStraight && isInsideOval && isCentered) {
+      livenessResult = _livenessChecker.update(face);
+      isLiveFace = livenessResult.isReady;
+    }
+
     // Determine descriptive feedback message in priority order
     String feedback = 'Hold steady — scanning…';
     if (isMaskOrCovered) {
       feedback = 'Face is covered. Remove mask to scan';
-    } else if (!eyesOpen) {
-      if (leftEyeProb < 0.30 && rightEyeProb < 0.30) {
-        feedback = 'Open both eyes • Remove sunglasses';
-      } else {
-        feedback = 'Keep both eyes clearly open';
-      }
     } else if (scaleRatio < 0.30) {
       feedback = 'Move closer to camera';
     } else if (scaleRatio > 0.68) {
@@ -695,6 +710,16 @@ class FaceRecognitionController extends GetxController
       feedback = 'Keep head straight and face the camera';
     } else if (!isInsideOval || !isCentered) {
       feedback = 'Position your face inside the oval';
+    } else if (livenessResult != null && livenessResult.suspectedSpoof) {
+      feedback = livenessResult.guidance;
+    } else if (!isLiveFace) {
+      feedback = livenessResult?.guidance ?? FaceLivenessMessages.blinkOnce;
+    } else if (!eyesOpen) {
+      if (leftEyeProb < 0.30 && rightEyeProb < 0.30) {
+        feedback = 'Open both eyes • Remove sunglasses';
+      } else {
+        feedback = 'Keep both eyes clearly open';
+      }
     }
 
     final result = FaceCheckResult(
@@ -713,6 +738,7 @@ class FaceRecognitionController extends GetxController
       scaleRatio: scaleRatio,
       isInsideOval: isInsideOval,
       isMaskOrCovered: isMaskOrCovered,
+      isLiveFace: isLiveFace,
       statusMessage: feedback,
     );
 
@@ -858,6 +884,8 @@ class FaceRecognitionController extends GetxController
       actionMode.value = FaceActionMode.verify;
       statusText.value = 'Face Registered Successfully! Ready to Verify.';
       _consecutivePassFrames = 0;
+      _noFaceFrames = 0;
+      _livenessChecker.reset();
       matchProgress.value = 0.0;
       isAllChecksPassed.value = false;
       _registrationCooldown = true;
@@ -1036,6 +1064,8 @@ class FaceRecognitionController extends GetxController
         isMatchSuccess.value = false;
         matchProgress.value = 0.0;
         _consecutivePassFrames = 0;
+        _noFaceFrames = 0;
+        _livenessChecker.reset();
         _isMismatchCooldown = true;
         statusText.value = 'Face Not Recognized • Please try again';
         HapticFeedback.vibrate();
@@ -1151,6 +1181,8 @@ class FaceRecognitionController extends GetxController
     checkResult.value = FaceCheckResult.noFace();
     matchProgress.value = 0.0;
     _consecutivePassFrames = 0;
+    _noFaceFrames = 0;
+    _livenessChecker.reset();
     _registrationCooldown = false;
     statusText.value = 'Align your face inside the oval frame';
     pulseAnimationController.repeat(reverse: true);

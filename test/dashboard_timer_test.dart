@@ -274,5 +274,120 @@ void main() {
       expect(controller.isBreakExceeded.value, isTrue);
       expect(controller.extraBreakLabel.value, '+15m Extra');
     });
+
+    test('Runs live overtime timer with seconds when overtime_status is approved after shift end', () {
+      final now = DateTime.now();
+      // Shift started 2h ago, ended 5m ago (same calendar day; shift.ends is HH:mm)
+      final shiftStart = now.subtract(const Duration(hours: 2));
+      final shiftEnd = now.subtract(const Duration(minutes: 5));
+      // Only run this assertion if shiftStart and shiftEnd are on the same day as now
+      if (shiftStart.day == now.day && shiftEnd.day == now.day) {
+        String hhmm(DateTime dt) =>
+            '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+
+        final approvedOtModel = TodayAttendanceModel(
+          checkInTime: hhmm(shiftStart),
+          checkOutTime: '--:--',
+          workingHours: '1h 54m',
+          shiftRemaining: '00h 00m',
+          overtime: '0:05',
+          overtimeMinutes: 5,
+          overtimeStatus: 'approved',
+          isCheckedIn: true,
+          isOnBreak: false,
+          status: 'In Progress',
+          officeRadiusStatus: 'Verified',
+          shiftTiming: '${hhmm(shiftStart)} - ${hhmm(shiftEnd)}',
+          shiftName: 'Test Shift',
+          shift: AttendanceShiftModel(
+            name: 'Test Shift',
+            code: 'TST',
+            starts: hhmm(shiftStart),
+            ends: hhmm(shiftEnd),
+            overnight: false,
+          ),
+          firstInDateTime: shiftStart,
+          checkInDateTime: shiftStart,
+          segments: [
+            AttendanceSegmentModel(
+              kind: 'work',
+              startsAt: shiftStart,
+              endsAt: null,
+              paid: false,
+            ),
+          ],
+        );
+
+        final controller = DashboardController(repo: MockDashboardRepo());
+        controller.dashboardData.value = DashboardDataModel(
+          todayAttendance: approvedOtModel,
+          monthlySummary: const MonthlySummaryModel(
+            totalDays: 20,
+            presentDays: 15,
+            lateDays: 0,
+            absentDays: 0,
+            attendanceRate: 100.0,
+            monthName: 'Dec',
+          ),
+        );
+
+        controller.updateRunningShiftTimer();
+
+        expect(approvedOtModel.isOvertimeAllowed, isTrue);
+        expect(controller.isAfterShiftEnd.value, isTrue);
+        expect(controller.afterShiftElapsed.value, startsWith('+'));
+        expect(controller.elapsedHoursMinutes.value, '00:05');
+        expect(int.parse(controller.elapsedSeconds.value) >= 0, isTrue);
+
+        // Now verify when overtime_status is not approved (null / not allowed)
+        final disallowedOtModel = approvedOtModel.copyWith(overtimeStatus: '');
+        controller.dashboardData.value = DashboardDataModel(
+          todayAttendance: disallowedOtModel,
+          monthlySummary: controller.dashboardData.value!.monthlySummary,
+        );
+
+        controller.updateRunningShiftTimer();
+
+        expect(disallowedOtModel.isOvertimeAllowed, isFalse);
+        expect(controller.isAfterShiftEnd.value, isTrue);
+        expect(controller.afterShiftElapsed.value, '');
+        expect(controller.elapsedShiftTimer.value, contains('(Shift Ended)'));
+      }
+    });
+
+    test('Parses overtime_status and overtime_minutes from API JSON', () {
+      final json = {
+        "state": {
+          "checked_in": false,
+          "on_break": false,
+          "allowed": ["in"],
+        },
+        "day": {
+          "first_in": "11:36",
+          "last_out": "12:33",
+          "worked_minutes": 42,
+          "worked": "0:42",
+          "overtime_minutes": 38,
+          "overtime": "0:38",
+          "overtime_status": "approved",
+          "segments": [],
+          "breaks": [],
+        },
+      };
+
+      final model = TodayAttendanceModel.fromApiJson(json);
+      expect(model.overtime, '0:38');
+      expect(model.overtimeMinutes, 38);
+      expect(model.overtimeStatus, 'approved');
+      expect(model.isOvertimeAllowed, isTrue);
+    });
+
+    test('Formats 24-hour API times to 12-hour AM/PM without touching timers', () {
+      expect(TodayAttendanceModel.formatTime12h('11:00'), '11:00 AM');
+      expect(TodayAttendanceModel.formatTime12h('12:33'), '12:33 PM');
+      expect(TodayAttendanceModel.formatTime12h('17:00'), '05:00 PM');
+      expect(TodayAttendanceModel.formatTime12h('00:15'), '12:15 AM');
+      expect(TodayAttendanceModel.formatTime12h('--:--'), '--:--');
+    });
   });
 }
