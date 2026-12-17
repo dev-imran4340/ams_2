@@ -194,12 +194,37 @@ class AttendanceHistoryView extends GetView<AttendanceHistoryController> {
                         }
 
                         // ─── STATE D: Active Records List ───
+                        final now = DateTime.now();
+                        final today = DateTime(now.year, now.month, now.day);
                         return ListView.builder(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: list.length,
                           itemBuilder: (context, index) {
-                            return TimesheetDayCard(log: list[index]);
+                            final log = list[index];
+                            final logDate = DateTime(
+                              log.date.year,
+                              log.date.month,
+                              log.date.day,
+                            );
+                            final canRequestCorrection =
+                                !controller.isAuditMode &&
+                                    !logDate.isAfter(today) &&
+                                    log.isCorrectionEligible;
+
+                            return TimesheetDayCard(
+                              
+                              log: log,
+                              onCorrectionTap: canRequestCorrection
+                                  ? () {
+                                      HapticFeedback.lightImpact();
+                                      Get.toNamed(
+                                        Routes.CORRECTION,
+                                        arguments: {'date': log.date},
+                                      );
+                                    }
+                                  : null,
+                            );
                           },
                         );
                       }),

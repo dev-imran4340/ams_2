@@ -25,8 +25,8 @@ class MissedPunchFormCard extends GetView<CorrectionController> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ─── 0. FIXED TODAY DATE HEADER (NON-EDITABLE) ───
-            _buildTodayDateBanner(),
+            // ─── 0. TARGET CORRECTION DATE HEADER (TODAY OR SELECTED CARD DATE) ───
+            _buildDateBanner(),
 
             AppSpaces.vSpace14,
 
@@ -115,11 +115,17 @@ class MissedPunchFormCard extends GetView<CorrectionController> {
     );
   }
 
-  /// Fixed read-only Today date banner (user cannot change date)
-  Widget _buildTodayDateBanner() {
+  /// Read-only target date banner (Today when opened directly, or selected card date)
+  Widget _buildDateBanner() {
     return Obx(() {
       final dt = controller.selectedDate.value ?? DateTime.now();
+      final now = DateTime.now();
+      final isToday =
+          dt.year == now.year && dt.month == now.month && dt.day == now.day;
       final fullDate = CorrectionController.formatDate(dt);
+      final relativeLabel = CorrectionController.formatRelativeDate(dt);
+      final titleText =
+          relativeLabel == fullDate ? fullDate : '$relativeLabel • $fullDate';
 
       return Container(
         padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 8.h),
@@ -141,7 +147,7 @@ class MissedPunchFormCard extends GetView<CorrectionController> {
                 borderRadius: BorderRadius.circular(6.r),
               ),
               child: Icon(
-                Icons.today_rounded,
+                isToday ? Icons.today_rounded : Icons.event_available_rounded,
                 size: 14.sp,
                 color: AppColors.secondary,
               ),
@@ -152,14 +158,16 @@ class MissedPunchFormCard extends GetView<CorrectionController> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Today • $fullDate',
+                    titleText,
                     style: AppTextStyles.text12.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.textColor,
                     ),
                   ),
                   Text(
-                    'Correction applies to today only',
+                    isToday
+                        ? 'Correction applies to today only'
+                        : 'Correction applies to selected attendance date',
                     style: AppTextStyles.text10.copyWith(
                       color: AppColors.subTextColor,
                       fontSize: 9.sp,
@@ -175,7 +183,7 @@ class MissedPunchFormCard extends GetView<CorrectionController> {
                 borderRadius: BorderRadius.circular(6.r),
               ),
               child: Text(
-                'TODAY',
+                isToday ? 'TODAY' : 'SELECTED',
                 style: AppTextStyles.text10.copyWith(
                   fontWeight: FontWeight.bold,
                   fontSize: 9.sp,

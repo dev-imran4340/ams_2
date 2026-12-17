@@ -1,7 +1,9 @@
 flutter_native_splash:
-  # Android (<12) & iOS background-only splash
+  # Android (<12) & iOS splash
   color: "#FFFFFF"
+  image: assets/images/splash_android12.png
   color_dark: "#FFFFFF"
+  image_dark: assets/images/splash_android12.png
 
   # Android 12+ (API 31 - 35+) settings
   # Padded 1152x1152 canvas with logo centered in 640x640 safe zone so circular mask never crops it.

@@ -57,6 +57,9 @@ class DashboardController extends GetxController {
   // Active Live Running Clock Timer
   Timer? _clockTimer;
   Worker? _permissionWorker;
+  bool _isSilentOvertimeSyncInFlight = false;
+  DateTime? _lastOvertimeSyncAt;
+  static const Duration _overtimeSyncCooldown = Duration(seconds: 60);
 
   @override
   void onInit() {
@@ -435,9 +438,26 @@ class DashboardController extends GetxController {
 
     final now = DateTime.now();
     final shiftEnd = _resolveShiftEndDateTime(today, now);
+    final bool wasAfterShiftEnd = isAfterShiftEnd.value;
     final bool afterShift =
         today.isCheckedIn && shiftEnd != null && now.isAfter(shiftEnd);
     isAfterShiftEnd.value = afterShift;
+
+    // When shift ends while checked in and overtime isn't resolved yet,
+    // silently refresh /me/attendance/today (on transition + every 60s)
+    // so server-side overtime policies (e.g. after-shift threshold) take effect live.
+    if (_clockTimer != null &&
+        afterShift &&
+        !today.isOvertimeAllowed &&
+        !today.isOvertimeRejected &&
+        !today.isOvertimePending) {
+      final bool cooldownElapsed = _lastOvertimeSyncAt == null ||
+          now.difference(_lastOvertimeSyncAt!) >= _overtimeSyncCooldown;
+      if (!wasAfterShiftEnd || cooldownElapsed) {
+        _lastOvertimeSyncAt = now;
+        unawaited(_syncTodayAttendanceSilently());
+      }
+    }
 
     int overtimeSeconds = 0;
     if (afterShift && today.isOvertimeAllowed) {
@@ -631,6 +651,26 @@ class DashboardController extends GetxController {
       final faceRepo = FaceRecognitionRepo();
       await faceRepo.fetchAndSyncServerFace();
     } catch (_) {}
+  }
+
+  /// Silently refreshes GET /me/attendance/today after shift end to pick up
+  /// server-evaluated overtime_minutes / overtime_status without blocking UI.
+  Future<void> _syncTodayAttendanceSilently() async {
+    if (_isSilentOvertimeSyncInFlight || isLoading.value || isPunching.value) {
+      return;
+    }
+    try {
+      if (AppPreferences.isCompanyMode) return;
+      _isSilentOvertimeSyncInFlight = true;
+      final latestToday = await repo.fetchTodayAttendance();
+      if (latestToday != null) {
+        _applyUpdatedAttendance(latestToday);
+      }
+    } catch (_) {
+      // Silent background sync: do not disrupt active shift clock UI on transient errors.
+    } finally {
+      _isSilentOvertimeSyncInFlight = false;
+    }
   }
 
   void _applyUpdatedAttendance(TodayAttendanceModel updatedAttendance) {

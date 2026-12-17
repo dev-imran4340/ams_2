@@ -250,6 +250,22 @@ class AttendanceHistoryDayModel {
   bool get hasLate => lateMinutes > 0 || flags.contains('late');
   bool get hasEarlyOut => earlyOutMinutes > 0 || flags.contains('early_out');
 
+  bool get hasAnyAction =>
+      (firstIn != null && firstIn!.isNotEmpty) ||
+      firstInAt != null ||
+      (lastOut != null && lastOut!.isNotEmpty) ||
+      lastOutAt != null ||
+      workedMinutes > 0 ||
+      segments.isNotEmpty ||
+      breaks.isNotEmpty;
+
+  bool get isWorkingDay =>
+      dayType.toLowerCase() == 'working' && !isDayOff;
+
+  /// Correction is allowed on working days or days with recorded punch/activity,
+  /// and hidden on inactive weekends/off-days.
+  bool get isCorrectionEligible => isWorkingDay || hasAnyAction;
+
   List<AttendanceHistoryBreakModel> get allBreaks {
     if (breaks.isNotEmpty) return breaks;
     final breakSegments =

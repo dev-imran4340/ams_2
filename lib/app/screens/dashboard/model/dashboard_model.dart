@@ -323,8 +323,26 @@ class TodayAttendanceModel {
       allowed.contains('out') || (isCheckedIn && allowed.contains('in'));
   bool get canStartBreak => usesBreaks && allowed.contains('break_start');
   bool get canEndBreak => usesBreaks && allowed.contains('break_end');
-  bool get isOvertimeAllowed =>
+  bool get isOvertimeApproved =>
       overtimeStatus?.trim().toLowerCase() == 'approved';
+
+  bool get isOvertimePending =>
+      overtimeStatus?.trim().toLowerCase() == 'pending';
+
+  bool get isOvertimeRejected =>
+      overtimeStatus?.trim().toLowerCase() == 'rejected';
+
+  bool get isOvertimeAllowed {
+    final status = overtimeStatus?.trim().toLowerCase();
+    if (status == 'approved') return true;
+    // When overtime_status is null (e.g. day still in_progress or auto-allowed),
+    // treat overtime as active/allowed if the server is counting overtime > 0.
+    if (status == null &&
+        (overtimeMinutes > 0 || (overtime.isNotEmpty && overtime != '0:00'))) {
+      return true;
+    }
+    return false;
+  }
   bool get isPositionRequired => requires?.isPositionRequired ?? false;
   bool get isPhotoRequired => requires?.isPhotoRequired ?? false;
   bool get isFaceRequired => requires?.isFaceMatchRequired ?? false;

@@ -10,11 +10,9 @@ import 'timesheet_breaks_sheet.dart';
 
 class TimesheetDayCard extends StatelessWidget {
   final AttendanceHistoryDayModel log;
+  final VoidCallback? onCorrectionTap;
 
-  const TimesheetDayCard({
-    super.key,
-    required this.log,
-  });
+  const TimesheetDayCard({super.key, required this.log, this.onCorrectionTap});
 
   Color _resolveToneColor(String tone) {
     switch (tone.toLowerCase()) {
@@ -85,8 +83,8 @@ class TimesheetDayCard extends StatelessWidget {
                             log.shift != null
                                 ? '${log.shift!.name} • ${log.shift!.starts} - ${log.shift!.ends}'
                                 : (log.isDayOff
-                                    ? 'Scheduled Day Off'
-                                    : 'No Shift Assigned'),
+                                      ? 'Scheduled Day Off'
+                                      : 'No Shift Assigned'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.text10.copyWith(
@@ -217,85 +215,153 @@ class TimesheetDayCard extends StatelessWidget {
                 ],
               ),
             ),
+          ],
+          if (((!(log.isDayOff || (log.isAbsent && log.firstIn == null)) &&
+                  (log.hasLate || log.hasEarlyOut || log.hasBreaks))) ||
+              onCorrectionTap != null) ...[
+            AppSpaces.vSpace10,
+            _buildBottomActionStrip(
+              context,
+              showFlagsOrBreaks:
+                  !(log.isDayOff || (log.isAbsent && log.firstIn == null)) &&
+                  (log.hasLate || log.hasEarlyOut || log.hasBreaks),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
-            // 3. Flags and Interactive Breaks Button Strip
-            if (log.hasLate || log.hasEarlyOut || log.hasBreaks) ...[
-              AppSpaces.vSpace10,
-              Wrap(
-                spacing: 6.w,
-                runSpacing: 6.h,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (log.hasLate)
-                    _buildFlagPill(
-                      label: 'Late Arrival (+${log.lateMinutes}m)',
-                      icon: Icons.warning_amber_rounded,
-                      color: AppColors.lateColor,
-                    ),
-                  if (log.hasEarlyOut)
-                    _buildFlagPill(
-                      label: 'Early Exit (-${log.earlyOutMinutes}m)',
-                      icon: Icons.timelapse_rounded,
-                      color: AppColors.absentColor,
-                    ),
-
-                  // Interactive Break Details Button (Strictly shown if break exists)
-                  if (log.hasBreaks)
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => TimesheetBreaksSheet.show(context, log),
-                        borderRadius: BorderRadius.circular(8.r),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 9.w,
-                            vertical: 3.5.h,
+  Widget _buildBottomActionStrip(
+    BuildContext context, {
+    required bool showFlagsOrBreaks,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        if (showFlagsOrBreaks)
+          Expanded(
+            child: Wrap(
+              spacing: 6.w,
+              runSpacing: 6.h,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (log.hasLate)
+                  _buildFlagPill(
+                    label: 'Late Arrival (+${log.lateMinutes}m)',
+                    icon: Icons.warning_amber_rounded,
+                    color: AppColors.lateColor,
+                  ),
+                if (log.hasEarlyOut)
+                  _buildFlagPill(
+                    label: 'Early Exit (-${log.earlyOutMinutes}m)',
+                    icon: Icons.timelapse_rounded,
+                    color: AppColors.absentColor,
+                  ),
+                if (log.hasBreaks)
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => TimesheetBreaksSheet.show(context, log),
+                      borderRadius: BorderRadius.circular(8.r),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 9.w,
+                          vertical: 3.5.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.secondary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8.r),
+                          border: Border.all(
+                            color: AppColors.secondary.withValues(alpha: 0.35),
+                            width: 0.8.w,
                           ),
-                          decoration: BoxDecoration(
-                            color: AppColors.secondary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8.r),
-                            border: Border.all(
-                              color:
-                                  AppColors.secondary.withValues(alpha: 0.35),
-                              width: 0.8.w,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.coffee_rounded,
+                              size: 11.sp,
+                              color: AppColors.secondary,
                             ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.coffee_rounded,
-                                size: 11.sp,
-                                color: AppColors.secondary,
-                              ),
-                              AppSpaces.hSpace4,
-                              Text(
-                                log.totalBreakUsedMinutes > 0
-                                    ? 'Breaks (${log.totalBreakUsedFormatted})'
-                                    : (log.allowedBreakMinutes > 0
+                            AppSpaces.hSpace4,
+                            Text(
+                              log.totalBreakUsedMinutes > 0
+                                  ? 'Breaks (${log.totalBreakUsedFormatted})'
+                                  : (log.allowedBreakMinutes > 0
                                         ? 'Breaks (0m / ${log.allowedBreakFormatted})'
                                         : 'Breaks'),
-                                style: AppTextStyles.text10.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.secondary,
-                                ),
-                              ),
-                              AppSpaces.hSpace4,
-                              Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 8.sp,
+                              style: AppTextStyles.text10.copyWith(
+                                fontWeight: FontWeight.bold,
                                 color: AppColors.secondary,
                               ),
-                            ],
-                          ),
+                            ),
+                            AppSpaces.hSpace4,
+                            Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 8.sp,
+                              color: AppColors.secondary,
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                ],
+                  ),
+              ],
+            ),
+          )
+        else
+          const Spacer(),
+        if (onCorrectionTap != null) ...[
+          if (showFlagsOrBreaks) AppSpaces.hSpace8,
+          _buildCorrectionButton(),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCorrectionButton() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onCorrectionTap,
+        borderRadius: BorderRadius.circular(8.r),
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 4.h),
+          decoration: BoxDecoration(
+            color: AppColors.secondary.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8.r),
+            border: Border.all(
+              color: AppColors.secondary.withValues(alpha: 0.35),
+              width: 0.8.w,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.more_time_rounded,
+                size: 11.sp,
+                color: AppColors.secondary,
+              ),
+              AppSpaces.hSpace4,
+              Text(
+                'Correction',
+                style: AppTextStyles.text10.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.secondary,
+                ),
+              ),
+              AppSpaces.hSpace4,
+              Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 8.sp,
+                color: AppColors.secondary,
               ),
             ],
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -338,11 +404,7 @@ class TimesheetDayCard extends StatelessWidget {
   }
 
   Widget _buildDivider() {
-    return Container(
-      width: 1.w,
-      height: 24.h,
-      color: AppColors.borderColor,
-    );
+    return Container(width: 1.w, height: 24.h, color: AppColors.borderColor);
   }
 
   Widget _buildFlagPill({
@@ -355,10 +417,7 @@ class TimesheetDayCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8.r),
-        border: Border.all(
-          color: color.withValues(alpha: 0.25),
-          width: 0.8.w,
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.25), width: 0.8.w),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

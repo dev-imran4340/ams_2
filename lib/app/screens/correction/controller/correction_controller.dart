@@ -21,6 +21,9 @@ class CorrectionController extends GetxController {
   final RxBool isSubmitting = false.obs;
   final RxnString lastSubmittedRequestId = RxnString();
 
+  // Initial date passed via Get.arguments (null when opened directly -> defaults to Today)
+  DateTime? _initialArgumentDate;
+
   // Attendance Correction Form Observables (matching POST /me/attendance/corrections)
   static const int maxPunchesPerRequest = 10;
   final Rxn<DateTime> selectedDate = Rxn<DateTime>();
@@ -107,8 +110,27 @@ class CorrectionController extends GetxController {
       reasonCharCount.value = remarksController.text.length;
     });
 
-    // Default incident date to Today (fixed to Today, non-editable)
-    selectedDate.value = DateTime.now();
+    // Read optional date passed from Attendance History card; default to Today
+    final args = Get.arguments;
+    DateTime? passedDate;
+    if (args is Map && args['date'] != null) {
+      final rawDate = args['date'];
+      if (rawDate is DateTime) {
+        passedDate = rawDate;
+      } else {
+        passedDate = DateTime.tryParse(rawDate.toString());
+      }
+    }
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (passedDate != null) {
+      final normalized =
+          DateTime(passedDate.year, passedDate.month, passedDate.day);
+      _initialArgumentDate = normalized.isAfter(today) ? today : normalized;
+    }
+
+    selectedDate.value = _initialArgumentDate ?? now;
 
     // Zero unnecessary pre-fetch API calls for instant loading
   }
@@ -275,7 +297,7 @@ class CorrectionController extends GetxController {
     lastSubmittedRequestId.value = null;
     remarksController.clear();
     punchesToAdd.clear();
-    selectedDate.value = DateTime.now();
+    selectedDate.value = _initialArgumentDate ?? DateTime.now();
     selectedKind.value = 'in';
     isPunchTypeExpanded.value = false;
     selectedTime.value = const TimeOfDay(hour: 9, minute: 0);

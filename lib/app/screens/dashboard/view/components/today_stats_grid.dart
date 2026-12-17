@@ -106,48 +106,138 @@ class TodayStatsGrid extends GetView<DashboardController> {
             ],
           ),
           AppSpaces.vSpace12,
+          // Row 2: Working Hours vs Counted Hours
+          Builder(builder: (context) {
+            final int countedMin = today?.countedMinutes ?? 0;
+            final int plannedMin = today?.plannedMinutes ?? 0;
+            final String countedVal = today?.countedHoursFormatted ?? '0h 00m';
+            final bool targetMet = plannedMin > 0 && countedMin >= plannedMin;
+
+            return Row(
+              children: [
+                Expanded(
+                  child: _buildStatCard(
+                    title: 'Working Hours',
+                    value: totalHours,
+                    subtitle: isCheckedIn
+                        ? 'Live Shift Time'
+                        : (isCheckedOut ? 'Total Logged' : targetSubtitle),
+                    tag: isCheckedIn
+                        ? 'Active'
+                        : (isCheckedOut ? 'Completed' : 'Standard'),
+                    tagColor: isCheckedIn
+                        ? AppColors.onTimeColor
+                        : (isCheckedOut ? AppColors.info : AppColors.secondary),
+                    icon: Icons.timelapse_rounded,
+                    accentColor: isCheckedIn
+                        ? AppColors.onTimeColor
+                        : AppColors.secondary,
+                  ),
+                ),
+                AppSpaces.hSpace12,
+                Expanded(
+                  child: _buildStatCard(
+                    title: 'Counted Hours',
+                    value: countedVal,
+                    subtitle: plannedMin > 0
+                        ? 'Paid • $targetSubtitle'
+                        : 'Paid Shift Time',
+                    tag: targetMet
+                        ? 'Full Shift'
+                        : (countedMin > 0 ? 'Counted' : 'Pending'),
+                    tagColor: targetMet
+                        ? AppColors.onTimeColor
+                        : (countedMin > 0
+                            ? AppColors.secondary
+                            : AppColors.subTextColor),
+                    icon: Icons.check_circle_outline_rounded,
+                    accentColor: targetMet
+                        ? AppColors.onTimeColor
+                        : (countedMin > 0
+                            ? AppColors.secondary
+                            : AppColors.subTextColor),
+                  ),
+                ),
+              ],
+            );
+          }),
+          AppSpaces.vSpace12,
+          // Row 3: Overtime & Breaks Logged
           Row(
             children: [
               Expanded(
-                child: _buildStatCard(
-                  title: 'Working Hours',
-                  value: totalHours,
-                  subtitle: isCheckedIn
-                      ? 'Live Shift Time'
-                      : (isCheckedOut ? 'Total Logged' : targetSubtitle),
-                  tag: isCheckedIn
-                      ? 'Active'
-                      : (isCheckedOut ? 'Completed' : 'Standard'),
-                  tagColor: isCheckedIn
-                      ? AppColors.onTimeColor
-                      : (isCheckedOut ? AppColors.info : AppColors.secondary),
-                  icon: Icons.timelapse_rounded,
-                  accentColor: isCheckedIn ? AppColors.onTimeColor : AppColors.secondary,
-                ),
+                child: Builder(builder: (context) {
+                  final String otSubtitle;
+                  final String otTag;
+                  final Color otColor;
+
+                  if (today?.isOvertimeRejected == true) {
+                    otSubtitle = 'Overtime Rejected';
+                    otTag = 'Rejected';
+                    otColor = AppColors.absentColor;
+                  } else if (today?.isOvertimePending == true) {
+                    otSubtitle = 'Pending Approval';
+                    otTag = 'Pending';
+                    otColor = AppColors.warning;
+                  } else if (today?.isOvertimeApproved == true) {
+                    otSubtitle =
+                        isOvertimeActive ? 'Overtime Approved' : 'Overtime Allowed';
+                    otTag = isOvertimeActive ? 'Approved' : 'Allowed';
+                    otColor =
+                        isOvertimeActive ? AppColors.primary : AppColors.secondary;
+                  } else if (today?.isOvertimeAllowed == true) {
+                    otSubtitle = 'Overtime Allowed';
+                    otTag = 'Active';
+                    otColor = AppColors.secondary;
+                  } else {
+                    otSubtitle = 'Overtime not allowed';
+                    otTag = 'Not Allowed';
+                    otColor = AppColors.subTextColor;
+                  }
+
+                  return _buildStatCard(
+                    title: 'Overtime',
+                    value: overtime,
+                    subtitle: otSubtitle,
+                    tag: otTag,
+                    tagColor: otColor,
+                    icon: Icons.more_time_rounded,
+                    accentColor: (today?.isOvertimeAllowed == true ||
+                            today?.isOvertimePending == true)
+                        ? otColor
+                        : AppColors.subTextColor,
+                  );
+                }),
               ),
               AppSpaces.hSpace12,
               Expanded(
-                child: _buildStatCard(
-                  title: 'Overtime',
-                  value: overtime,
-                  subtitle: today?.isOvertimeAllowed == true
-                      ? (isOvertimeActive ? 'Overtime Approved' : 'Overtime Allowed')
-                      : 'Overtime not allowed',
-                  tag: today?.isOvertimeAllowed == true
-                      ? (isOvertimeActive ? 'Approved' : 'Allowed')
-                      : 'Not Allowed',
-                  tagColor: today?.isOvertimeAllowed == true
-                      ? (isOvertimeActive ? AppColors.primary : AppColors.secondary)
-                      : AppColors.subTextColor,
-                  icon: Icons.more_time_rounded,
-                  accentColor: today?.isOvertimeAllowed == true
-                      ? AppColors.primary
-                      : AppColors.subTextColor,
-                ),
+                child: Builder(builder: (context) {
+                  final bool isOnBreak = today?.isOnBreak ?? false;
+                  final int breakMin = today?.breakMinutes ?? 0;
+
+                  return _buildStatCard(
+                    title: 'Breaks Logged',
+                    value: '${breakMin}m',
+                    subtitle: isOnBreak
+                        ? 'Currently On Break'
+                        : (today?.usesBreaks == true
+                            ? 'Breaks Allowed'
+                            : 'Disabled'),
+                    tag: isOnBreak
+                        ? 'On Break'
+                        : (breakMin > 0 ? 'Logged' : 'None'),
+                    tagColor:
+                        isOnBreak ? AppColors.warning : AppColors.secondary,
+                    icon: Icons.coffee_rounded,
+                    accentColor:
+                        isOnBreak ? AppColors.warning : AppColors.secondary,
+                  );
+                }),
               ),
             ],
           ),
           AppSpaces.vSpace12,
+          // Row 4: Full-Width Compliance Summary Card (completes balanced 7-card layout)
           Builder(builder: (context) {
             final int lateMin = today?.lateMinutes ?? 0;
             final int shortMin = today?.shortMinutes ?? 0;
@@ -159,7 +249,8 @@ class TodayStatsGrid extends GetView<DashboardController> {
 
             if (lateMin > 0) {
               complianceVal = '${lateMin}m Late';
-              complianceSub = earlyOutMin > 0 ? '${earlyOutMin}m Early Exit' : 'Late Arrival';
+              complianceSub =
+                  earlyOutMin > 0 ? '${earlyOutMin}m Early Exit' : 'Late Arrival';
               complianceTag = 'Late';
               complianceColor = AppColors.warning;
             } else if (shortMin > 0) {
@@ -169,37 +260,14 @@ class TodayStatsGrid extends GetView<DashboardController> {
               complianceColor = AppColors.absentColor;
             }
 
-            final bool isOnBreak = today?.isOnBreak ?? false;
-            final int breakMin = today?.breakMinutes ?? 0;
-
-            return Row(
-              children: [
-                Expanded(
-                  child: _buildStatCard(
-                    title: 'Breaks Logged',
-                    value: '${breakMin}m',
-                    subtitle: isOnBreak
-                        ? 'Currently On Break'
-                        : (today?.usesBreaks == true ? 'Breaks Allowed' : 'Disabled'),
-                    tag: isOnBreak ? 'On Break' : (breakMin > 0 ? 'Logged' : 'None'),
-                    tagColor: isOnBreak ? AppColors.warning : AppColors.secondary,
-                    icon: Icons.coffee_rounded,
-                    accentColor: isOnBreak ? AppColors.warning : AppColors.secondary,
-                  ),
-                ),
-                AppSpaces.hSpace12,
-                Expanded(
-                  child: _buildStatCard(
-                    title: 'Compliance',
-                    value: complianceVal,
-                    subtitle: complianceSub,
-                    tag: complianceTag,
-                    tagColor: complianceColor,
-                    icon: Icons.verified_user_rounded,
-                    accentColor: complianceColor,
-                  ),
-                ),
-              ],
+            return _buildFullWidthStatCard(
+              title: 'Compliance',
+              value: complianceVal,
+              subtitle: complianceSub,
+              tag: complianceTag,
+              tagColor: complianceColor,
+              icon: Icons.verified_user_rounded,
+              accentColor: complianceColor,
             );
           }),
         ],
@@ -307,6 +375,102 @@ class TodayStatsGrid extends GetView<DashboardController> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFullWidthStatCard({
+    required String title,
+    required String value,
+    required String subtitle,
+    required String tag,
+    required Color tagColor,
+    required IconData icon,
+    required Color accentColor,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(15.r),
+        border: Border.all(
+          color: AppColors.borderColor,
+          width: 1.w,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.05),
+            blurRadius: 16.r,
+            offset: Offset(0, 4.h),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40.r,
+            height: 40.r,
+            decoration: BoxDecoration(
+              color: accentColor.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 20.sp, color: accentColor),
+          ),
+          AppSpaces.hSpace12,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTextStyles.text10.copyWith(
+                    color: AppColors.subTextColor,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                AppSpaces.vSpace2,
+                Text(
+                  value,
+                  style: AppTextStyles.text16.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textColor,
+                  ),
+                ),
+                AppSpaces.vSpace2,
+                Text(
+                  subtitle,
+                  style: AppTextStyles.text10.copyWith(
+                    color: AppColors.subTextColor.withValues(alpha: 0.8),
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          AppSpaces.hSpace8,
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 10.w,
+              vertical: 4.h,
+            ),
+            decoration: BoxDecoration(
+              color: tagColor.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12.r),
+              border: Border.all(
+                color: tagColor.withValues(alpha: 0.25),
+                width: 0.8.w,
+              ),
+            ),
+            child: Text(
+              tag,
+              style: AppTextStyles.text10.copyWith(
+                color: tagColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
