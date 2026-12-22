@@ -8,6 +8,7 @@ import '../../../routes/app_routes.dart';
 import '../../index/controller/index_controller.dart';
 import '../model/correction_model.dart';
 import '../repo/correction_repo.dart';
+import '../view/components/correction_time_picker_dialog.dart';
 
 class CorrectionController extends GetxController {
   final CorrectionRepo repo;
@@ -131,6 +132,7 @@ class CorrectionController extends GetxController {
     }
 
     selectedDate.value = _initialArgumentDate ?? now;
+    _clampSelectedTimeIfToday();
 
     // Zero unnecessary pre-fetch API calls for instant loading
   }
@@ -170,32 +172,51 @@ class CorrectionController extends GetxController {
 
     if (picked != null) {
       selectedDate.value = picked;
+      _clampSelectedTimeIfToday();
     }
   }
 
-  /// Time picker for punch timing
+  /// True when the currently selected correction date is today (local device date)
+  bool get isSelectedDateToday {
+    final dt = selectedDate.value ?? DateTime.now();
+    final now = DateTime.now();
+    return dt.year == now.year && dt.month == now.month && dt.day == now.day;
+  }
+
+  static int _toMinutes(TimeOfDay t) => t.hour * 60 + t.minute;
+
+  /// Ensures selectedTime never exceeds the current local time when date is today
+  void _clampSelectedTimeIfToday() {
+    if (!isSelectedDateToday) return;
+    final nowTime = TimeOfDay.now();
+    if (_toMinutes(selectedTime.value) > _toMinutes(nowTime)) {
+      selectedTime.value = nowTime;
+    }
+  }
+
+  /// Time picker for punch timing.
+  /// Restricts selectable times up to current time (`TimeOfDay.now()`) when date is today.
   Future<void> pickTime(BuildContext context) async {
     HapticFeedback.selectionClick();
-    final picked = await showTimePicker(
-      context: context,
+    final restrictToNow = isSelectedDateToday;
+    if (restrictToNow) {
+      _clampSelectedTimeIfToday();
+    }
+
+    final picked = await CorrectionTimePickerDialog.show(
+      context,
       initialTime: selectedTime.value,
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: AppColors.primary,
-              onPrimary: AppColors.white,
-              surface: AppColors.cardBackground,
-              onSurface: AppColors.textColor,
-            ),
-          ),
-          child: child!,
-        );
-      },
+      restrictToCurrentTime: restrictToNow,
     );
 
     if (picked != null) {
-      selectedTime.value = picked;
+      if (isSelectedDateToday) {
+        final nowTime = TimeOfDay.now();
+        selectedTime.value =
+            _toMinutes(picked) > _toMinutes(nowTime) ? nowTime : picked;
+      } else {
+        selectedTime.value = picked;
+      }
     }
   }
 
@@ -225,6 +246,16 @@ class CorrectionController extends GetxController {
   /// Adds the current punch configuration to the staged list (max 10 per doc/api.md)
   void addCurrentPunchToList() {
     HapticFeedback.selectionClick();
+    if (isSelectedDateToday &&
+        !isNextDay.value &&
+        _toMinutes(selectedTime.value) > _toMinutes(TimeOfDay.now())) {
+      CustomSnackbar.showError(
+        title: 'Invalid Time',
+        message: 'Cannot select a future time for today.',
+      );
+      _clampSelectedTimeIfToday();
+      return;
+    }
     if (punchesToAdd.length >= maxPunchesPerRequest) {
       CustomSnackbar.showInfo(
         message: 'Maximum $maxPunchesPerRequest punches allowed per request.',
@@ -302,6 +333,7 @@ class CorrectionController extends GetxController {
     isPunchTypeExpanded.value = false;
     selectedTime.value = const TimeOfDay(hour: 9, minute: 0);
     isNextDay.value = false;
+    _clampSelectedTimeIfToday();
   }
 
   /// Submits the attendance correction form via POST /me/attendance/corrections
@@ -329,6 +361,18 @@ class CorrectionController extends GetxController {
         message: 'Please provide justification for this adjustment.',
       );
       remarksFocusNode.requestFocus();
+      return;
+    }
+
+    if (punchesToAdd.isEmpty &&
+        isSelectedDateToday &&
+        !isNextDay.value &&
+        _toMinutes(selectedTime.value) > _toMinutes(TimeOfDay.now())) {
+      CustomSnackbar.showError(
+        title: 'Invalid Time',
+        message: 'Cannot submit a future punch time for today.',
+      );
+      _clampSelectedTimeIfToday();
       return;
     }
 
